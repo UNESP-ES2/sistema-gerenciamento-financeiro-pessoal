@@ -74,24 +74,87 @@ public class FabricaConexao {
              Statement stmt = conn.createStatement()) {
             stmt.execute(ddlPerfil);
             stmt.execute(ddlConta);
-            migrarTabelaContaSeNecessario(stmt);
+            migrarTabelaContaSeNecessario(conn, ddlConta);
+            stmt.execute("""
+                CREATE TABLE IF NOT EXISTS lancamento (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    tipo_lancamento TEXT NOT NULL,
+                    valor TEXT NOT NULL,
+                    natureza TEXT NOT NULL,
+                    situacao TEXT NOT NULL,
+                    data_evento TEXT NOT NULL,
+                    competencia TEXT NOT NULL,
+                    horario TEXT,
+                    descricao TEXT,
+                    conta_id INTEGER,
+                    conta_origem_id INTEGER,
+                    conta_destino_id INTEGER,
+                    cartao_id INTEGER,
+                    quantidade_parcelas INTEGER,
+                    previsao_origem_id INTEGER,
+                    recorrencia_id INTEGER,
+                    FOREIGN KEY(conta_id) REFERENCES conta(id),
+                    FOREIGN KEY(conta_origem_id) REFERENCES conta(id),
+                    FOREIGN KEY(conta_destino_id) REFERENCES conta(id)
+                );
+            """);
         } catch (SQLException e) {
             throw new RuntimeException("Erro ao inicializar o banco de dados SQLite: " + e.getMessage(), e);
         }
     }
 
-    private static void migrarTabelaContaSeNecessario(Statement stmt) throws SQLException {
+    private static void migrarTabelaContaSeNecessario(Connection conn, String ddlConta) throws SQLException {
         boolean temSaldoInicial = false;
-        try (ResultSet rs = stmt.executeQuery("PRAGMA table_info(conta)")) {
-            while (rs.next()) {
-                if ("saldo_inicial".equalsIgnoreCase(rs.getString("name"))) {
-                    temSaldoInicial = true;
-                    break;
+        boolean possuiUniqueLegado = false;
+
+        try (Statement stmt = conn.createStatement()) {
+            try (ResultSet rs = stmt.executeQuery("PRAGMA table_info(conta)")) {
+                while (rs.next()) {
+                    if ("saldo_inicial".equalsIgnoreCase(rs.getString("name"))) {
+                        temSaldoInicial = true;
+                        break;
+                    }
+                }
+            }
+            try (ResultSet rsDdl = stmt.executeQuery("SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'conta'")) {
+                if (rsDdl.next()) {
+                    String sqlAtual = rsDdl.getString("sql");
+                    if (sqlAtual != null && sqlAtual.toUpperCase().contains("UNIQUE")) {
+                        possuiUniqueLegado = true;
+                    }
                 }
             }
         }
-        if (!temSaldoInicial) {
-            stmt.execute("ALTER TABLE conta ADD COLUMN saldo_inicial TEXT NOT NULL DEFAULT '0.00'");
+
+        if (temSaldoInicial && !possuiUniqueLegado) {
+            return;
+        }
+
+        try (Statement fkOff = conn.createStatement()) {
+            fkOff.execute("PRAGMA foreign_keys = OFF");
+        }
+
+        boolean autoCommitOriginal = conn.getAutoCommit();
+        conn.setAutoCommit(false);
+        try (Statement stmt = conn.createStatement()) {
+            stmt.execute("DROP TABLE IF EXISTS conta_legacy");
+            stmt.execute("ALTER TABLE conta RENAME TO conta_legacy");
+            stmt.execute(ddlConta);
+
+            String exprSaldoInicial = temSaldoInicial ? "CAST(saldo_inicial AS TEXT)" : "CAST(saldo AS TEXT)";
+            stmt.execute("INSERT INTO conta (id, perfil_id, nome, tipo, saldo, saldo_inicial, data_referencia, status, banco, agencia, numero_conta) "
+                    + "SELECT id, perfil_id, nome, tipo, CAST(saldo AS TEXT), " + exprSaldoInicial
+                    + ", data_referencia, status, banco, agencia, numero_conta FROM conta_legacy");
+            stmt.execute("DROP TABLE conta_legacy");
+            conn.commit();
+        } catch (SQLException e) {
+            conn.rollback();
+            throw e;
+        } finally {
+            conn.setAutoCommit(autoCommitOriginal);
+            try (Statement fkOn = conn.createStatement()) {
+                fkOn.execute("PRAGMA foreign_keys = ON");
+            }
         }
     }
 }
