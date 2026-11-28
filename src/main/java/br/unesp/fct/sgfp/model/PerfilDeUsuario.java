@@ -55,37 +55,88 @@ public class PerfilDeUsuario {
 	}
 
 	/**
-	 * Atualiza os atributos da conta bancária existente in-place (RF3.3, RF3.4).
+	 * Atualiza os atributos da conta bancária existente in-place ou converte a subclasse quando o tipo mudar (RF3.3, RF3.3.1, RF3.4).
 	 */
 	public void atualizarContaBancaria(String nomeDaContaBancaria, String tipo, Float saldo, java.util.Date dataDeReferencia,
 			String nomeDoBanco, int numeroDaAgencia, int numeroDaConta) {
-		//TODO: Adicionado mesmo que não esteja previsto no diagrama.
-		ContaBancaria conta = buscarContaBancaria(nomeDaContaBancaria);
-		if (conta != null) {
-			conta.setTipo(tipo);
-			conta.setSaldo(saldo);
-			conta.setDataDeReferencia(dataDeReferencia);
-			if (conta instanceof ContaCorrente cc) {
-				cc.setNomeDoBanco(nomeDoBanco);
-				cc.setNumeroDaAgencia(numeroDaAgencia);
-				cc.setNumeroDaConta(numeroDaConta);
-			} else if (conta instanceof Poupanca p) {
-				p.setNomeDoBanco(nomeDoBanco);
-				p.setNumeroDaAgencia(numeroDaAgencia);
-				p.setNumeroDaConta(numeroDaConta);
+		int indice = buscarIndiceContaBancaria(nomeDaContaBancaria);
+		if (indice < 0) {
+			return;
+		}
+		ContaBancaria conta = contas.get(indice);
+		boolean ehPoupanca = tipo != null && (tipo.equalsIgnoreCase("poupanca") || tipo.equalsIgnoreCase("poupança"));
+		boolean ehCorrente = tipo != null && tipo.equalsIgnoreCase("conta corrente");
+
+		if (ehCorrente && conta instanceof ContaCorrente cc) {
+			cc.setTipo(tipo);
+			cc.setSaldo(saldo);
+			cc.setDataDeReferencia(dataDeReferencia);
+			cc.setNomeDoBanco(nomeDoBanco);
+			cc.setNumeroDaAgencia(numeroDaAgencia);
+			cc.setNumeroDaConta(numeroDaConta);
+		} else if (ehPoupanca && conta instanceof Poupanca p) {
+			p.setTipo(tipo);
+			p.setSaldo(saldo);
+			p.setDataDeReferencia(dataDeReferencia);
+			p.setNomeDoBanco(nomeDoBanco);
+			p.setNumeroDaAgencia(numeroDaAgencia);
+			p.setNumeroDaConta(numeroDaConta);
+		} else if (ehCorrente || ehPoupanca) {
+			ContaBancaria nova = criarConta(conta.getNomeDaContaBancaria(), tipo, saldo, dataDeReferencia, nomeDoBanco, numeroDaAgencia, numeroDaConta);
+			if (nova != null) {
+				copiarMetadadosConta(conta, nova);
+				contas.set(indice, nova);
+				atualizarReferenciaSessaoSeAtiva(conta, nova);
 			}
 		}
 	}
 
 	/**
-	 * Atualiza os atributos da carteira de dinheiro existente in-place (RF3.3, RF3.4).
+	 * Atualiza os atributos da carteira de dinheiro existente in-place ou converte conta bancária para carteira removendo dados bancários (RF3.3, RF3.3.1, RF3.4).
 	 */
 	public void atualizarContaBancaria(String nomeDaContaBancaria, String tipo, Float saldo, java.util.Date dataDeReferencia) {
-		ContaBancaria conta = buscarContaBancaria(nomeDaContaBancaria);
-		if (conta != null) {
+		int indice = buscarIndiceContaBancaria(nomeDaContaBancaria);
+		if (indice < 0) {
+			return;
+		}
+		ContaBancaria conta = contas.get(indice);
+		if (conta instanceof CarteiraDeDinheiro) {
 			conta.setTipo(tipo);
 			conta.setSaldo(saldo);
 			conta.setDataDeReferencia(dataDeReferencia);
+		} else {
+			ContaBancaria nova = criarConta(conta.getNomeDaContaBancaria(), tipo, saldo, dataDeReferencia);
+			if (nova != null) {
+				copiarMetadadosConta(conta, nova);
+				contas.set(indice, nova);
+				atualizarReferenciaSessaoSeAtiva(conta, nova);
+			}
+		}
+	}
+
+	private int buscarIndiceContaBancaria(String nomeDaContaBancaria) {
+		if (nomeDaContaBancaria == null) return -1;
+		for (int i = 0; i < contas.size(); i++) {
+			if (nomeDaContaBancaria.equalsIgnoreCase(contas.get(i).getNomeDaContaBancaria())) {
+				return i;
+			}
+		}
+		return -1;
+	}
+
+	private void copiarMetadadosConta(ContaBancaria origem, ContaBancaria destino) {
+		if (origem.getStatus() != null) {
+			destino.setStatus(origem.getStatus());
+		}
+		destino.setPossuiMovimentacoes(origem.possuiMovimentacoes());
+		destino.setPossuiCartoesVinculados(origem.possuiCartoesVinculados());
+		destino.setPeriodoAberto(origem.isPeriodoAberto());
+	}
+
+	private void atualizarReferenciaSessaoSeAtiva(ContaBancaria antiga, ContaBancaria nova) {
+		Sessao sessao = Sessao.getInstancia();
+		if (sessao.getContaAtiva() == antiga) {
+			sessao.setContaAtiva(nova);
 		}
 	}
 

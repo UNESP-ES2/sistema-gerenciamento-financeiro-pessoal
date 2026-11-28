@@ -132,4 +132,19 @@ public class UiControllerTest {
 		assertEquals(1500.0f, cc.getSaldo(), "Saldo deve ser preservado ao reativar (RN05).");
 	}
 
+	@Test
+	@DisplayName("TelaAutenticacaoPerfil e TelaExibirContasBancarias: Navegação pública e desconexão seguras em modo headless (RF1.3, RF1.7)")
+	public void testNavegacaoPublicaEDesconexaoHeadless() {
+		TelaAutenticacaoPerfil telaAuth = new TelaAutenticacaoPerfil();
+		assertDoesNotThrow(() -> telaAuth.botaoExplorarPublico());
+
+		Sessao.getInstancia().autenticar("titular", "senha123");
+		assertTrue(Sessao.getInstancia().isAutenticado());
+
+		TelaExibirContasBancarias telaDashboard = new TelaExibirContasBancarias();
+		assertDoesNotThrow(() -> telaDashboard.botaoDesconectar());
+		assertFalse(Sessao.getInstancia().isAutenticado());
+		assertNull(Sessao.getInstancia().getPerfilAtivo());
+	}
+
 }

@@ -92,7 +92,25 @@ public class TelaAutenticacaoPerfil {
 	public void botaoCancelar() {
 		if (campoNome != null) campoNome.clear();
 		if (campoSenha != null) campoSenha.clear();
-		fecharJanela();
+		NavegadorCenas.limparAcaoPosAutenticacao();
+		if (NavegadorCenas.getPalcoPrincipal() != null) {
+			NavegadorCenas.irParaDashboard();
+		} else {
+			fecharJanela();
+		}
+	}
+
+	/**
+	 * Permite visitar a apresentação pública do sistema sem autenticar (RF1.3, RF2.1).
+	 */
+	@FXML
+	public void botaoExplorarPublico() {
+		NavegadorCenas.limparAcaoPosAutenticacao();
+		if (NavegadorCenas.getPalcoPrincipal() != null) {
+			NavegadorCenas.irParaDashboard();
+		} else {
+			fecharJanela();
+		}
 	}
 
 	@FXML

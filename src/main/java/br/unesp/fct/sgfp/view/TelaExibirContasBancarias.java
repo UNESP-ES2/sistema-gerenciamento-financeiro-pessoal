@@ -7,6 +7,7 @@ import br.unesp.fct.sgfp.model.ContaCorrente;
 import br.unesp.fct.sgfp.model.ObservadorContaAtiva;
 import br.unesp.fct.sgfp.model.PerfilDeUsuario;
 import br.unesp.fct.sgfp.model.Poupanca;
+import br.unesp.fct.sgfp.model.RepositorioDeCredenciais;
 import br.unesp.fct.sgfp.model.Sessao;
 import javafx.beans.property.SimpleStringProperty;
 import javafx.collections.FXCollections;
@@ -15,12 +16,15 @@ import javafx.fxml.FXML;
 import javafx.fxml.FXMLLoader;
 import javafx.scene.Parent;
 import javafx.scene.Scene;
+import javafx.scene.control.Button;
 import javafx.scene.control.Label;
 import javafx.scene.control.TableCell;
 import javafx.scene.control.TableColumn;
 import javafx.scene.control.TableRow;
 import javafx.scene.control.TableView;
 import javafx.scene.control.TextField;
+import javafx.scene.layout.HBox;
+import javafx.scene.layout.VBox;
 import javafx.stage.Modality;
 import javafx.stage.Stage;
 
@@ -42,6 +46,24 @@ public class TelaExibirContasBancarias implements ObservadorContaAtiva {
 	private ContaCorrente contaCorrenteRef;
 
 	// Injeções FXML para o Dashboard
+	@FXML
+	private HBox boxAcoesAutenticado;
+
+	@FXML
+	private HBox boxAcoesPublico;
+
+	@FXML
+	private Button botaoAcessoPublico;
+
+	@FXML
+	private VBox painelAutenticado;
+
+	@FXML
+	private VBox painelPublico;
+
+	@FXML
+	private Label labelFeedbackPublico;
+
 	@FXML
 	private Label labelNomeUsuario;
 
@@ -177,6 +199,21 @@ public class TelaExibirContasBancarias implements ObservadorContaAtiva {
 	}
 
 	public void atualizarTabelaEValores() {
+		boolean autenticado = Sessao.getInstancia().isAutenticado();
+		alternarEstadoApresentacao(autenticado);
+
+		if (!autenticado) {
+			if (tabelaContas != null) {
+				tabelaContas.setItems(FXCollections.observableArrayList());
+				tabelaContas.refresh();
+			}
+			if (botaoAcessoPublico != null) {
+				boolean existePerfil = new RepositorioDeCredenciais().verificarExistenciaPerfil();
+				botaoAcessoPublico.setText(existePerfil ? "Entrar" : "Criar Perfil");
+			}
+			return;
+		}
+
 		PerfilDeUsuario perfil = Sessao.getInstancia().getPerfilAtivo();
 		if (labelNomeUsuario != null && perfil != null) {
 			labelNomeUsuario.setText(perfil.getNome());
@@ -424,8 +461,89 @@ public class TelaExibirContasBancarias implements ObservadorContaAtiva {
 	@FXML
 	public void botaoDesconectar() {
 		Sessao.getInstancia().desconectar();
+		NavegadorCenas.limparAcaoPosAutenticacao();
+		if (tabelaContas != null) {
+			tabelaContas.getItems().clear();
+		}
 		if (NavegadorCenas.getPalcoPrincipal() != null) {
-			NavegadorCenas.irParaLogin();
+			NavegadorCenas.irParaDashboard();
+		}
+	}
+
+	/**
+	 * Encaminha o usuário público para criação de perfil ou login (RF1.3.1, RF1.3.2).
+	 */
+	@FXML
+	public void botaoAcessarSistema() {
+		NavegadorCenas.irParaAcessoProtegido(null);
+	}
+
+	/**
+	 * Solicita acesso autenticado ao clicar no módulo de Contas Bancárias na visão pública (RF1.3, RF2.4).
+	 */
+	@FXML
+	public void botaoAcessarContasPublico() {
+		NavegadorCenas.irParaAcessoProtegido(null);
+	}
+
+	@FXML
+	public void botaoExplorarLancamentos() {
+		exibirInformacaoModuloPublico("Lançamentos Financeiros: permite registrar receitas, despesas e recorrências. Disponível após autenticação em módulo específico.");
+	}
+
+	@FXML
+	public void botaoExplorarTransferencias() {
+		exibirInformacaoModuloPublico("Transferências: permite movimentar valores entre contas cadastradas mantendo consistência entre origem e destino. Disponível após autenticação.");
+	}
+
+	@FXML
+	public void botaoExplorarCartoes() {
+		exibirInformacaoModuloPublico("Cartões de Crédito: permite gerenciar cartões vinculados a contas ativas, limites e compras parceladas. Disponível após autenticação.");
+	}
+
+	@FXML
+	public void botaoExplorarFaturas() {
+		exibirInformacaoModuloPublico("Faturas e Pagamentos: agrupa parcelas por competência e registra pagamentos vinculados a uma conta ativa. Disponível após autenticação.");
+	}
+
+	@FXML
+	public void botaoExplorarOrcamento() {
+		exibirInformacaoModuloPublico("Orçamento Mensal: define um limite mensal global de gastos com alertas de utilização. Disponível após autenticação.");
+	}
+
+	@FXML
+	public void botaoExplorarExtratos() {
+		exibirInformacaoModuloPublico("Extratos e Relatórios: apresenta o histórico consolidado por conta ou cartão e exporta relatórios em PDF. Disponível após autenticação.");
+	}
+
+	private void alternarEstadoApresentacao(boolean autenticado) {
+		if (boxAcoesAutenticado != null) {
+			boxAcoesAutenticado.setVisible(autenticado);
+			boxAcoesAutenticado.setManaged(autenticado);
+		}
+		if (painelAutenticado != null) {
+			painelAutenticado.setVisible(autenticado);
+			painelAutenticado.setManaged(autenticado);
+		}
+		if (boxAcoesPublico != null) {
+			boxAcoesPublico.setVisible(!autenticado);
+			boxAcoesPublico.setManaged(!autenticado);
+		}
+		if (painelPublico != null) {
+			painelPublico.setVisible(!autenticado);
+			painelPublico.setManaged(!autenticado);
+		}
+	}
+
+	private void exibirInformacaoModuloPublico(String mensagem) {
+		if (labelFeedbackPublico != null) {
+			labelFeedbackPublico.getStyleClass().removeAll("banner-success", "banner-error", "banner-warning");
+			if (!labelFeedbackPublico.getStyleClass().contains("banner-info")) {
+				labelFeedbackPublico.getStyleClass().add("banner-info");
+			}
+			labelFeedbackPublico.setText(mensagem);
+			labelFeedbackPublico.setVisible(true);
+			labelFeedbackPublico.setManaged(true);
 		}
 	}
 

@@ -139,6 +139,16 @@ public class ControladorPerfil {
 	}
 
 	/**
+	 * Confirma se a senha atual informada corresponde à do perfil ativo (RF1.6).
+	 */
+	public boolean confirmarSenhaAtual(String senhaAtual) {
+		if (senhaAtual == null || senhaAtual.isEmpty() || !sessao.isAutenticado() || sessao.getPerfilAtivo() == null) {
+			return false;
+		}
+		return repositorio.verificarCredenciais(sessao.getPerfilAtivo().getNome(), senhaAtual);
+	}
+
+	/**
 	 * Altera os dados de nome e senha mediante validação sintática (RF1.6).
 	 */
 	public boolean editarPerfil(String nome, String senha) {

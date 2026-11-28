@@ -51,7 +51,7 @@
         <!-- Botões de Ação -->
         <VBox spacing="10.0">
             <Button text="Criar Perfil e Acessar" onAction="#botaoCadastrar" maxWidth="Infinity" styleClass="btn-primary" />
-            <Button text="Voltar ao Login" onAction="#botaoCancelar" maxWidth="Infinity" styleClass="btn-secondary" />
+            <Button text="Voltar à Visão Pública" onAction="#botaoCancelar" maxWidth="Infinity" styleClass="btn-secondary" />
         </VBox>
     </VBox>
 </VBox>

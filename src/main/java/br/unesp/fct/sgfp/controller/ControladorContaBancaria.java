@@ -86,7 +86,8 @@ public class ControladorContaBancaria {
 
 		if (!validacao) {
 			if (telaCadastrarContaBancaria != null) {
-				telaCadastrarContaBancaria.exibirMensagemErro("Dados bancários inválidos.");
+				String erro = ContaBancaria.obterErroValidacao(nomeDaContaBancaria, tipo, saldo, dataDeReferencia, nomeDoBanco, numeroDaAgencia, numeroDaConta);
+				telaCadastrarContaBancaria.exibirMensagemErro(erro != null ? erro : "Dados bancários inválidos.");
 			}
 			return;
 		}
@@ -115,7 +116,8 @@ public class ControladorContaBancaria {
 
 		if (!validacao) {
 			if (telaCadastrarContaBancaria != null) {
-				telaCadastrarContaBancaria.exibirMensagemErro("Dados da carteira inválidos ou saldo inicial negativo.");
+				String erro = ContaBancaria.obterErroValidacao(nomeDaContaBancaria, tipo, saldo, dataDeReferencia);
+				telaCadastrarContaBancaria.exibirMensagemErro(erro != null ? erro : "Dados da carteira inválidos ou saldo inicial negativo.");
 			}
 			return;
 		}
@@ -205,7 +207,7 @@ public class ControladorContaBancaria {
 	}
 
 	/**
-	 * Atualiza os dados de Conta Corrente ou Poupança (RF3.3, RN03, RN04).
+	 * Atualiza os dados de Conta Corrente ou Poupança (RF3.3, RF3.3.1, RF3.4, RN03, RN04).
 	 */
 	public void atualizarContaBancaria(String nomeDaContaBancaria, String tipo, Float saldo, java.util.Date dataDeReferencia,
 			String nomeDoBanco, int numeroDaAgencia, int numeroDaConta) {
@@ -213,13 +215,18 @@ public class ControladorContaBancaria {
 
 		if (!validacao) {
 			if (telaEditarContaBancaria != null) {
-				telaEditarContaBancaria.exibirMensagemErro("Dados bancários inválidos.");
+				String erro = ContaBancaria.obterErroValidacao(nomeDaContaBancaria, tipo, saldo, dataDeReferencia, nomeDoBanco, numeroDaAgencia, numeroDaConta);
+				telaEditarContaBancaria.exibirMensagemErro(erro != null ? erro : "Dados bancários inválidos.");
 			}
 			return;
 		}
 
 		PerfilDeUsuario perfilAtual = getPerfilAtual();
 		if (perfilAtual != null) {
+			ContaBancaria existente = perfilAtual.buscarContaBancaria(nomeDaContaBancaria);
+			if (existente != null && !validarRegrasDeAlteracao(existente, tipo, saldo, dataDeReferencia)) {
+				return;
+			}
 			perfilAtual.atualizarContaBancaria(nomeDaContaBancaria, tipo, saldo, dataDeReferencia, nomeDoBanco, numeroDaAgencia, numeroDaConta);
 		}
 
@@ -229,26 +236,75 @@ public class ControladorContaBancaria {
 	}
 
 	/**
-	 * Atualiza os dados de Carteira de Dinheiro (RF3.3, RN02, RN04).
+	 * Atualiza os dados de Carteira de Dinheiro (RF3.3, RF3.3.1, RF3.4, RN02, RN04).
 	 */
 	public void atualizarContaBancaria(String nomeDaContaBancaria, String tipo, Float saldo, java.util.Date dataDeReferencia) {
 		boolean validacao = ContaBancaria.validarEntradas(nomeDaContaBancaria, tipo, saldo, dataDeReferencia);
 
 		if (!validacao) {
 			if (telaEditarContaBancaria != null) {
-				telaEditarContaBancaria.exibirMensagemErro("Dados da carteira inválidos ou saldo inicial negativo.");
+				String erro = ContaBancaria.obterErroValidacao(nomeDaContaBancaria, tipo, saldo, dataDeReferencia);
+				telaEditarContaBancaria.exibirMensagemErro(erro != null ? erro : "Dados da carteira inválidos ou saldo inicial negativo.");
 			}
 			return;
 		}
 
 		PerfilDeUsuario perfilAtual = getPerfilAtual();
 		if (perfilAtual != null) {
+			ContaBancaria existente = perfilAtual.buscarContaBancaria(nomeDaContaBancaria);
+			if (existente != null && !validarRegrasDeAlteracao(existente, tipo, saldo, dataDeReferencia)) {
+				return;
+			}
 			perfilAtual.atualizarContaBancaria(nomeDaContaBancaria, tipo, saldo, dataDeReferencia);
 		}
 
 		if (telaEditarContaBancaria != null) {
 			telaEditarContaBancaria.exibirMensagemConfirmacao();
 		}
+	}
+
+	/**
+	 * Valida restrições de alteração de tipo (RF3.3.1) e de saldo inicial/data de referência (RF3.4).
+	 */
+	private boolean validarRegrasDeAlteracao(ContaBancaria existente, String novoTipo, Float novoSaldo, java.util.Date novaData) {
+		if (!normalizarTipo(existente.getTipo()).equals(normalizarTipo(novoTipo)) && existente.possuiVinculosFinanceiros()) {
+			if (telaEditarContaBancaria != null) {
+				telaEditarContaBancaria.exibirMensagemErro("Não é possível alterar o tipo da conta pois existem movimentações ou cartões vinculados.");
+			}
+			return false;
+		}
+
+		boolean saldoAlterado = !saldoIgual(existente.getSaldo(), novoSaldo);
+		boolean dataAlterada = !dataIgual(existente.getDataDeReferencia(), novaData);
+		if ((saldoAlterado || dataAlterada) && (existente.possuiMovimentacoes() || !existente.isPeriodoAberto())) {
+			if (telaEditarContaBancaria != null) {
+				telaEditarContaBancaria.exibirMensagemErro("Não é possível alterar o saldo inicial ou a data de referência quando há movimentações vinculadas ou o período está encerrado.");
+			}
+			return false;
+		}
+
+		return true;
+	}
+
+	private String normalizarTipo(String tipo) {
+		if (tipo == null) return "";
+		String limpo = tipo.trim().toLowerCase();
+		if (limpo.equals("poupança")) return "poupanca";
+		return limpo;
+	}
+
+	private boolean saldoIgual(Float a, Float b) {
+		if (a == null && b == null) return true;
+		if (a == null || b == null) return false;
+		return Math.abs(a - b) < 0.0001f;
+	}
+
+	private boolean dataIgual(java.util.Date a, java.util.Date b) {
+		if (a == null && b == null) return true;
+		if (a == null || b == null) return false;
+		java.time.LocalDate da = a.toInstant().atZone(java.time.ZoneId.systemDefault()).toLocalDate();
+		java.time.LocalDate db = b.toInstant().atZone(java.time.ZoneId.systemDefault()).toLocalDate();
+		return da.equals(db);
 	}
 
 	public void selecionarContaBancaria() {

@@ -1,18 +1,21 @@
 package br.unesp.fct.sgfp.view;
 
+import br.unesp.fct.sgfp.model.RepositorioDeCredenciais;
+import br.unesp.fct.sgfp.model.Sessao;
+import javafx.application.Platform;
 import javafx.fxml.FXMLLoader;
 import javafx.scene.Parent;
 import javafx.scene.Scene;
 import javafx.stage.Stage;
 
-
 /**
  * Gerenciador centralizado de navegação entre cenas JavaFX para janela única.
- * Permite transição suave entre Autenticação, Cadastro e Dashboard Principal.
+ * Permite transição entre Apresentação Pública, Autenticação, Cadastro e Dashboard Autenticado (RF1.3, RF2.1).
  */
 public class NavegadorCenas {
 
 	private static Stage palcoPrincipal;
+	private static Runnable acaoPosAutenticacao;
 
 	public static void setPalcoPrincipal(Stage stage) {
 		palcoPrincipal = stage;
@@ -22,16 +25,52 @@ public class NavegadorCenas {
 		return palcoPrincipal;
 	}
 
+	public static void definirAcaoPosAutenticacao(Runnable acao) {
+		acaoPosAutenticacao = acao;
+	}
+
+	public static void limparAcaoPosAutenticacao() {
+		acaoPosAutenticacao = null;
+	}
+
+	public static Runnable consumirAcaoPosAutenticacao() {
+		Runnable acao = acaoPosAutenticacao;
+		acaoPosAutenticacao = null;
+		return acao;
+	}
+
+	/**
+	 * Redireciona para uma funcionalidade protegida, exigindo cadastro ou login quando não autenticado (RF1.3.1, RF1.3.2, RF1.3.5).
+	 */
+	public static void irParaAcessoProtegido(Runnable acaoPosAuth) {
+		definirAcaoPosAutenticacao(acaoPosAuth);
+
+		if (Sessao.getInstancia().isAutenticado()) {
+			irParaDashboard();
+		} else if (new RepositorioDeCredenciais().verificarExistenciaPerfil()) {
+			irParaLogin();
+		} else {
+			irParaCadastro();
+		}
+	}
+
 	public static void irParaLogin() {
-		trocarCena("/br/unesp/fct/sgfp/auth-view.fxml", "SGFP - Acesso ao Sistema", 500, 600);
+		trocarCena("/br/unesp/fct/sgfp/auth-view.fxml", "SGFP - Acesso ao Sistema", 520, 650);
 	}
 
 	public static void irParaCadastro() {
-		trocarCena("/br/unesp/fct/sgfp/cadastrar-perfil-view.fxml", "SGFP - Criar Perfil", 500, 620);
+		trocarCena("/br/unesp/fct/sgfp/cadastrar-perfil-view.fxml", "SGFP - Criar Perfil", 520, 640);
 	}
 
 	public static void irParaDashboard() {
-		trocarCena("/br/unesp/fct/sgfp/dashboard-view.fxml", "SGFP - Gestão Financeira Pessoal", 960, 680);
+		trocarCena("/br/unesp/fct/sgfp/dashboard-view.fxml", "SGFP - Gestão Financeira Pessoal", 1020, 720);
+
+		if (Sessao.getInstancia().isAutenticado()) {
+			Runnable pendente = consumirAcaoPosAutenticacao();
+			if (pendente != null) {
+				Platform.runLater(pendente);
+			}
+		}
 	}
 
 	private static void trocarCena(String caminhoFxml, String titulo, double largura, double altura) {

@@ -183,8 +183,9 @@ public class TelaCadastrarPerfil {
 		if (campoNome != null) campoNome.clear();
 		if (campoSenha != null) campoSenha.clear();
 		if (campoConfirmacaoSenha != null) campoConfirmacaoSenha.clear();
+		NavegadorCenas.limparAcaoPosAutenticacao();
 		if (NavegadorCenas.getPalcoPrincipal() != null) {
-			NavegadorCenas.irParaLogin();
+			NavegadorCenas.irParaDashboard();
 		} else {
 			fecharJanela();
 		}

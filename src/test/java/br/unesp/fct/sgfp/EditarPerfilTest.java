@@ -45,9 +45,9 @@ public class EditarPerfilTest {
     }
 
     @Test
-    @DisplayName("Mensagens 1 a 4: Edição de perfil com novos dados válidos pela TelaEditarPerfil")
+    @DisplayName("Mensagens 1 a 4: Edição de perfil com senha atual e novos dados válidos pela TelaEditarPerfil")
     void testEdicaoPerfilSucessoPelaTela() {
-        tela.preencherCampos("NovoGabriel", "novaSenha123", "novaSenha123");
+        tela.preencherCampos("senha123", "NovoGabriel", "novaSenha123", "novaSenha123");
         tela.botaoEditar();
 
         assertEquals("Perfil atualizado com sucesso!", tela.getMensagem());
@@ -60,31 +60,71 @@ public class EditarPerfilTest {
     }
 
     @Test
-    @DisplayName("Confirmação de senha divergente na TelaEditarPerfil dispara falhaDeEdicao()")
-    void testEdicaoPerfilConfirmacaoDivergente() {
-        tela.preencherCampos("NovoGabriel", "novaSenha123", "senhaInvalida");
+    @DisplayName("RF1.6: Deve permitir editar apenas o nome mantendo a senha atual")
+    void testEdicaoApenasNome() {
+        tela.preencherCampos("senha123", "CarolNunes", "", "");
         tela.botaoEditar();
 
-        assertEquals("Falha na edição: dados inválidos.", tela.getMensagem());
-        assertEquals("Gabriel", sessao.getPerfilAtivo().getNome(), "Dados da sessão não devem ser alterados");
+        assertEquals("Perfil atualizado com sucesso!", tela.getMensagem());
+        assertEquals("CarolNunes", sessao.getPerfilAtivo().getNome());
+
+        RepositorioDeCredenciais repo = new RepositorioDeCredenciais();
+        assertTrue(repo.verificarCredenciais("CarolNunes", "senha123"), "Senha atual deve ser preservada");
     }
 
     @Test
-    @DisplayName("Mensagens 2 e 4: Nome inválido (com números) dispara falhaDeEdicao()")
-    void testEdicaoPerfilNomeInvalido() {
-        tela.preencherCampos("Gabriel123", "novaSenha123", "novaSenha123");
+    @DisplayName("RF1.6: Deve permitir editar apenas a senha mantendo o nome atual")
+    void testEdicaoApenasSenha() {
+        tela.preencherCampos("senha123", "", "novaSenha99", "novaSenha99");
         tela.botaoEditar();
 
-        assertEquals("Falha na edição: dados inválidos.", tela.getMensagem());
+        assertEquals("Perfil atualizado com sucesso!", tela.getMensagem());
+        assertEquals("Gabriel", sessao.getPerfilAtivo().getNome());
+
+        RepositorioDeCredenciais repo = new RepositorioDeCredenciais();
+        assertTrue(repo.verificarCredenciais("Gabriel", "novaSenha99"), "Nova senha deve ser salva para o mesmo nome");
+    }
+
+    @Test
+    @DisplayName("RF1.6: Deve bloquear edição quando a senha atual estiver incorreta ou vazia")
+    void testEdicaoBloqueadaPorSenhaAtualIncorretaOuVazia() {
+        tela.preencherCampos("", "NovoGabriel", "novaSenha123", "novaSenha123");
+        tela.botaoEditar();
+        assertEquals("Informe sua senha atual para confirmar as alterações.", tela.getMensagem());
+        assertEquals("Gabriel", sessao.getPerfilAtivo().getNome());
+
+        tela.preencherCampos("senhaErrada", "NovoGabriel", "novaSenha123", "novaSenha123");
+        tela.botaoEditar();
+        assertEquals("Senha atual incorreta.", tela.getMensagem());
         assertEquals("Gabriel", sessao.getPerfilAtivo().getNome());
     }
 
     @Test
-    @DisplayName("Mensagens 2 e 4: Senha inválida (com espaços) dispara falhaDeEdicao()")
-    void testEdicaoPerfilSenhaComEspacos() {
-        tela.preencherCampos("NovoGabriel", "senha com espaco", "senha com espaco");
+    @DisplayName("Confirmação de senha divergente na TelaEditarPerfil bloqueia edição")
+    void testEdicaoPerfilConfirmacaoDivergente() {
+        tela.preencherCampos("senha123", "NovoGabriel", "novaSenha123", "senhaInvalida");
         tela.botaoEditar();
 
-        assertEquals("Falha na edição: dados inválidos.", tela.getMensagem());
+        assertEquals("A confirmação da nova senha não confere com a senha digitada.", tela.getMensagem());
+        assertEquals("Gabriel", sessao.getPerfilAtivo().getNome(), "Dados da sessão não devem ser alterados");
+    }
+
+    @Test
+    @DisplayName("Mensagens 2 e 4: Nome inválido (com números) bloqueia edição")
+    void testEdicaoPerfilNomeInvalido() {
+        tela.preencherCampos("senha123", "Gabriel123", "novaSenha123", "novaSenha123");
+        tela.botaoEditar();
+
+        assertEquals("O nome de usuário deve conter apenas letras, sem números ou símbolos.", tela.getMensagem());
+        assertEquals("Gabriel", sessao.getPerfilAtivo().getNome());
+    }
+
+    @Test
+    @DisplayName("Mensagens 2 e 4: Senha inválida (com espaços) bloqueia edição")
+    void testEdicaoPerfilSenhaComEspacos() {
+        tela.preencherCampos("senha123", "NovoGabriel", "senha com espaco", "senha com espaco");
+        tela.botaoEditar();
+
+        assertEquals("A nova senha não pode conter espaços.", tela.getMensagem());
     }
 }

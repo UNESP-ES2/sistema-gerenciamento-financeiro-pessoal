@@ -48,6 +48,9 @@
         <!-- Botão Entrar -->
         <Button text="Entrar no Sistema" onAction="#botaoAutenticar" maxWidth="Infinity" styleClass="btn-primary" />
 
+        <!-- Acesso à apresentação pública sem exposição de dados pessoais (RF1.3, RF2.1) -->
+        <Button text="Explorar apresentação pública" onAction="#botaoExplorarPublico" maxWidth="Infinity" styleClass="btn-secondary" />
+
         <HBox alignment="CENTER">
             <Button text="Esqueceu sua senha?" onAction="#botaoEsqueceuSenha" styleClass="btn-link" />
         </HBox>

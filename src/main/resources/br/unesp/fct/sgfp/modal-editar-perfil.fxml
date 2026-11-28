@@ -15,22 +15,27 @@
         <Insets bottom="24.0" left="24.0" right="24.0" top="24.0" />
     </padding>
 
-    <!-- Header do Modal (CUE 3.1.1 - Editar Perfil) -->
+    <!-- Header do Modal (CUE 3.1.1 - Editar Perfil, RF1.6) -->
     <VBox spacing="4.0" styleClass="card-header">
         <Label text="Editar Perfil do Titular" styleClass="title-medium" />
-        <Label text="Atualize seu nome ou credenciais de acesso ao sistema" styleClass="subtitle" wrapText="true" />
+        <Label text="Confirme sua senha atual para alterar o nome, a senha ou ambos" styleClass="subtitle" wrapText="true" />
     </VBox>
 
-    <!-- Formulário com credenciais pré-carregadas -->
+    <!-- Formulário com confirmação da senha atual e campos opcionais de alteração -->
     <VBox spacing="14.0">
+        <VBox spacing="6.0">
+            <Label text="Senha Atual (obrigatória para confirmar)" styleClass="text-label" />
+            <PasswordField fx:id="campoSenhaAtual" promptText="Digite sua senha atual" />
+        </VBox>
+
         <VBox spacing="6.0">
             <Label text="Nome de Usuário (4 a 18 letras, sem espaços)" styleClass="text-label" />
             <TextField fx:id="campoNome" promptText="Ex: usuario" />
         </VBox>
 
         <VBox spacing="6.0">
-            <Label text="Nova Senha (4 a 18 caracteres)" styleClass="text-label" />
-            <PasswordField fx:id="campoSenha" promptText="Digite a nova senha" />
+            <Label text="Nova Senha (opcional — preencha apenas se quiser alterar)" styleClass="text-label" />
+            <PasswordField fx:id="campoSenha" promptText="Deixe em branco para manter a senha atual" />
         </VBox>
 
         <VBox spacing="6.0">

@@ -185,15 +185,18 @@ public class TelaCadastrarContaBancaria {
 			this.nomeDoBanco = campoBanco != null && campoBanco.getText() != null ? campoBanco.getText().trim() : "";
 			try {
 				String agTexto = campoAgencia != null && campoAgencia.getText() != null ? campoAgencia.getText().trim() : "";
-				String agLimpo = agTexto.replaceAll("[^0-9]", "");
-				this.numeroDaAgencia = !agLimpo.isEmpty() ? Integer.parseInt(agLimpo) : -1;
+				this.numeroDaAgencia = agTexto.matches("^[0-9]{1,6}$") ? Integer.parseInt(agTexto) : -1;
 			} catch (Exception e) {
 				this.numeroDaAgencia = -1;
 			}
 			try {
 				String ccTexto = campoNumeroConta != null && campoNumeroConta.getText() != null ? campoNumeroConta.getText().trim() : "";
-				String ccLimpo = ccTexto.replaceAll("[^0-9]", "");
-				this.numeroDaConta = !ccLimpo.isEmpty() ? Integer.parseInt(ccLimpo) : -1;
+				if (ccTexto.matches("^[0-9]{1,12}$")) {
+					long valor = Long.parseLong(ccTexto);
+					this.numeroDaConta = (valor > 0 && valor <= Integer.MAX_VALUE) ? (int) valor : -1;
+				} else {
+					this.numeroDaConta = -1;
+				}
 			} catch (Exception e) {
 				this.numeroDaConta = -1;
 			}
