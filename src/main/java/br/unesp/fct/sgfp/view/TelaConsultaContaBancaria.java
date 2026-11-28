@@ -9,6 +9,7 @@ import javafx.scene.control.Label;
 import javafx.scene.layout.VBox;
 import javafx.stage.Stage;
 
+import java.math.BigDecimal;
 import java.text.NumberFormat;
 import java.text.SimpleDateFormat;
 import java.util.Locale;
@@ -106,8 +107,8 @@ public class TelaConsultaContaBancaria {
 				labelTipo.setText(formatarTipo(conta.getTipo()));
 			}
 			if (labelSaldo != null) {
-				Float s = conta.getSaldo();
-				labelSaldo.setText(formatoMoeda.format(s != null ? s : 0.0f));
+				BigDecimal s = conta.getSaldo();
+				labelSaldo.setText(formatoMoeda.format(s != null ? s : BigDecimal.ZERO));
 			}
 			if (labelData != null) {
 				java.util.Date d = conta.getDataDeReferencia();
@@ -135,14 +136,14 @@ public class TelaConsultaContaBancaria {
 					boxDetalhesBancarios.setVisible(true);
 					boxDetalhesBancarios.setManaged(true);
 					if (labelBanco != null) labelBanco.setText(cc.getNomeDoBanco());
-					if (labelAgencia != null) labelAgencia.setText(String.valueOf(cc.getNumeroDaAgencia()));
-					if (labelConta != null) labelConta.setText(String.valueOf(cc.getNumeroDaConta()));
+					if (labelAgencia != null) labelAgencia.setText(cc.getNumeroDaAgencia());
+					if (labelConta != null) labelConta.setText(cc.getNumeroDaConta());
 				} else if (conta instanceof Poupanca cp) {
 					boxDetalhesBancarios.setVisible(true);
 					boxDetalhesBancarios.setManaged(true);
 					if (labelBanco != null) labelBanco.setText(cp.getNomeDoBanco());
-					if (labelAgencia != null) labelAgencia.setText(String.valueOf(cp.getNumeroDaAgencia()));
-					if (labelConta != null) labelConta.setText(String.valueOf(cp.getNumeroDaConta()));
+					if (labelAgencia != null) labelAgencia.setText(cp.getNumeroDaAgencia());
+					if (labelConta != null) labelConta.setText(cp.getNumeroDaConta());
 				} else {
 					boxDetalhesBancarios.setVisible(false);
 					boxDetalhesBancarios.setManaged(false);

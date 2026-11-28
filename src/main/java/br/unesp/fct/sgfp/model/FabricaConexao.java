@@ -2,6 +2,7 @@ package br.unesp.fct.sgfp.model;
 
 import java.sql.Connection;
 import java.sql.DriverManager;
+import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
 
@@ -38,7 +39,7 @@ public class FabricaConexao {
     }
 
     /**
-     * Inicializa a estrutura das tabelas da Sprint 1 (Perfil e Contas) caso ainda não existam.
+     * Inicializa a estrutura das tabelas (Perfil e Contas) caso ainda não existam.
      */
     public static void inicializarBanco() {
         String ddlPerfil = """
@@ -49,13 +50,17 @@ public class FabricaConexao {
             );
         """;
 
+        // DESVIO DCD (Astah Sprint 2): saldo e saldo_inicial armazenados como TEXT para preservar precisão exata de BigDecimal (RNF4.1);
+        // nome sem UNIQUE para suportar múltiplas contas com mesmo nome distinguidas por id/identificador (RF4.7.1);
+        // agencia e numero_conta em TEXT para preservar zeros à esquerda e até 12 dígitos (RF3.1.2, RN03).
         String ddlConta = """
             CREATE TABLE IF NOT EXISTS conta (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
                 perfil_id INTEGER,
-                nome TEXT NOT NULL UNIQUE,
+                nome TEXT NOT NULL,
                 tipo TEXT NOT NULL,
-                saldo REAL NOT NULL,
+                saldo TEXT NOT NULL,
+                saldo_inicial TEXT NOT NULL DEFAULT '0.00',
                 data_referencia TEXT NOT NULL,
                 status TEXT NOT NULL,
                 banco TEXT,
@@ -69,8 +74,24 @@ public class FabricaConexao {
              Statement stmt = conn.createStatement()) {
             stmt.execute(ddlPerfil);
             stmt.execute(ddlConta);
+            migrarTabelaContaSeNecessario(stmt);
         } catch (SQLException e) {
             throw new RuntimeException("Erro ao inicializar o banco de dados SQLite: " + e.getMessage(), e);
+        }
+    }
+
+    private static void migrarTabelaContaSeNecessario(Statement stmt) throws SQLException {
+        boolean temSaldoInicial = false;
+        try (ResultSet rs = stmt.executeQuery("PRAGMA table_info(conta)")) {
+            while (rs.next()) {
+                if ("saldo_inicial".equalsIgnoreCase(rs.getString("name"))) {
+                    temSaldoInicial = true;
+                    break;
+                }
+            }
+        }
+        if (!temSaldoInicial) {
+            stmt.execute("ALTER TABLE conta ADD COLUMN saldo_inicial TEXT NOT NULL DEFAULT '0.00'");
         }
     }
 }

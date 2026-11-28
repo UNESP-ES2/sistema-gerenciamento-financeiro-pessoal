@@ -1,36 +1,44 @@
 package br.unesp.fct.sgfp.model;
 
+import java.math.BigDecimal;
+import java.util.Date;
+
 /**
- * Esqueleto da classe ContaCorrente gerado a partir do Astah (DCD).
+ * Classe ContaCorrente derivada do Astah (DCD).
+ * DESVIO DCD (Astah Sprint 2):
+ * - numeroDaAgencia e numeroDaConta em String para cumprir RF3.1.2/RN03 (preservar zeros à esquerda e até 12 dígitos).
+ * - saldo em BigDecimal para cumprir RNF4.1.
  */
 public class ContaCorrente extends ContaBancaria {
 
 	private String nomeDoBanco;
 
-	private int numeroDaAgencia;
+	private String numeroDaAgencia;
 
-	private int numeroDaConta;
+	private String numeroDaConta;
 
 	public ContaCorrente() {
 	}
 
-	public ContaCorrente(String nomeDaContaBancaria, String tipo, Float saldo, java.util.Date dataDeReferencia,
-			String nomeDoBanco, int numeroDaAgencia, int numeroDaConta) {
+	public ContaCorrente(String nomeDaContaBancaria, String tipo, BigDecimal saldo, Date dataDeReferencia,
+			String nomeDoBanco, String numeroDaAgencia, String numeroDaConta) {
+		BigDecimal valorNormalizado = ContaBancaria.normalizarValorMonetario(saldo);
 		setNomeDaContaBancaria(nomeDaContaBancaria);
 		setTipo(tipo);
-		setSaldo(saldo);
+		setSaldo(valorNormalizado);
+		setSaldoInicial(valorNormalizado);
 		setDataDeReferencia(dataDeReferencia);
 		setStatus("ativo");
-		this.nomeDoBanco = nomeDoBanco;
-		this.numeroDaAgencia = numeroDaAgencia;
-		this.numeroDaConta = numeroDaConta;
+		this.nomeDoBanco = nomeDoBanco != null ? nomeDoBanco.trim() : null;
+		this.numeroDaAgencia = numeroDaAgencia != null ? numeroDaAgencia.trim() : null;
+		this.numeroDaConta = numeroDaConta != null ? numeroDaConta.trim() : null;
 	}
 
 	/**
 	 * Fábrica polimórfica para criação e inicialização de Conta Corrente (RF3.1).
 	 */
-	public static ContaCorrente criar(String nomeDaContaBancaria, String tipo, Float saldo, java.util.Date dataDeReferencia,
-			String nomeDoBanco, int numeroDaAgencia, int numeroDaConta) {
+	public static ContaCorrente criar(String nomeDaContaBancaria, String tipo, BigDecimal saldo, Date dataDeReferencia,
+			String nomeDoBanco, String numeroDaAgencia, String numeroDaConta) {
 		return new ContaCorrente(nomeDaContaBancaria, tipo, saldo, dataDeReferencia, nomeDoBanco, numeroDaAgencia, numeroDaConta);
 	}
 
@@ -38,53 +46,28 @@ public class ContaCorrente extends ContaBancaria {
 		return new ContaCorrente();
 	}
 
-	/**
-	 * Seleciona a conta bancária no perfil ativo e define como conta ativa da sessão (RF3.5).
-	 */
-	public void selecionarContaBancaria(ContaBancaria conta) {
-		if (conta == null) {
-			return;
-		}
-
-		ContaBancaria contaLocalizada = null;
-		PerfilDeUsuario perfil = Sessao.getInstancia().getPerfilAtivo();
-		if (perfil != null) {
-			contaLocalizada = perfil.buscarContaBancaria(conta.getNomeDaContaBancaria());
-		}
-
-		if (contaLocalizada == null) {
-			contaLocalizada = conta;
-		}
-
-		Sessao.getInstancia().setContaAtiva(contaLocalizada);
-	}
-
-	public void selecionarContaBancaria() {
-		selecionarContaBancaria(this);
-	}
-
 	public String getNomeDoBanco() {
 		return nomeDoBanco;
 	}
 
 	public void setNomeDoBanco(String nomeDoBanco) {
-		this.nomeDoBanco = nomeDoBanco;
+		this.nomeDoBanco = nomeDoBanco != null ? nomeDoBanco.trim() : null;
 	}
 
-	public int getNumeroDaAgencia() {
+	public String getNumeroDaAgencia() {
 		return numeroDaAgencia;
 	}
 
-	public void setNumeroDaAgencia(int numeroDaAgencia) {
-		this.numeroDaAgencia = numeroDaAgencia;
+	public void setNumeroDaAgencia(String numeroDaAgencia) {
+		this.numeroDaAgencia = numeroDaAgencia != null ? numeroDaAgencia.trim() : null;
 	}
 
-	public int getNumeroDaConta() {
+	public String getNumeroDaConta() {
 		return numeroDaConta;
 	}
 
-	public void setNumeroDaConta(int numeroDaConta) {
-		this.numeroDaConta = numeroDaConta;
+	public void setNumeroDaConta(String numeroDaConta) {
+		this.numeroDaConta = numeroDaConta != null ? numeroDaConta.trim() : null;
 	}
 
 }

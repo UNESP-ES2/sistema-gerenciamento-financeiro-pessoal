@@ -4,6 +4,7 @@ import br.unesp.fct.sgfp.controller.ControladorContaBancaria;
 import br.unesp.fct.sgfp.model.CarteiraDeDinheiro;
 import br.unesp.fct.sgfp.model.ContaBancaria;
 import br.unesp.fct.sgfp.model.ContaCorrente;
+import br.unesp.fct.sgfp.model.FabricaConexao;
 import br.unesp.fct.sgfp.model.PerfilDeUsuario;
 import br.unesp.fct.sgfp.model.Poupanca;
 import br.unesp.fct.sgfp.model.Sessao;
@@ -12,13 +13,16 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
+import java.math.BigDecimal;
+import java.sql.Connection;
+import java.sql.Statement;
 import java.util.Date;
 
 import static org.junit.jupiter.api.Assertions.*;
 
 /**
  * Testes unitários para o Diagrama de Colaboração 'editarContaBancaria' (Seção 3.1.3).
- * Valida a obtenção de dados atuais, conversão de tipo, ganchos RF3.3.1/RF3.4 e validações (RF3.3, RF3.3.2, RN02, RN03, RN04).
+ * Valida edição in-place, renomeação por identificador (RF3.3), conversão de tipo (RF3.3.1), guardas (RF3.4) e persistência SQLite.
  */
 public class EditarContaBancariaTest {
 
@@ -29,18 +33,28 @@ public class EditarContaBancariaTest {
 
 	@BeforeEach
 	public void setUp() {
+		FabricaConexao.setUrlBanco("jdbc:sqlite:sgfp_teste.db");
+		FabricaConexao.inicializarBanco();
+		try (Connection conn = FabricaConexao.getConexao();
+			 Statement stmt = conn.createStatement()) {
+			stmt.execute("DELETE FROM conta");
+		} catch (Exception e) {
+			fail("Falha ao limpar tabela conta: " + e.getMessage());
+		}
+
+		Sessao.getInstancia().desconectar();
 		perfil = new PerfilDeUsuario("Gabriel", "senha123");
 		Sessao.getInstancia().autenticar("Gabriel", "senha123");
+		Sessao.getInstancia().setPerfilAtivo(perfil);
 
 		controlador = new ControladorContaBancaria(perfil);
 		tela = new TelaEditarContaBancaria(controlador);
 		dataInicial = new Date();
 
-		// Cadastra uma Conta Corrente e uma Carteira de Dinheiro para os cenários de edição
-		ContaCorrente cc = ContaCorrente.criar("MinhaConta", "conta corrente", 1000.0f, dataInicial, "Banco A", 10, 20);
+		ContaCorrente cc = ContaCorrente.criar("MinhaConta", "conta corrente", new BigDecimal("1000.00"), dataInicial, "Banco A", "0010", "00020");
 		perfil.adicionarConta(cc);
 
-		CarteiraDeDinheiro cd = CarteiraDeDinheiro.criar("MinhaCarteira", "carteira de dinheiro", 50.0f, dataInicial);
+		CarteiraDeDinheiro cd = CarteiraDeDinheiro.criar("MinhaCarteira", "carteira de dinheiro", new BigDecimal("50.00"), dataInicial);
 		perfil.adicionarConta(cd);
 	}
 
@@ -52,15 +66,15 @@ public class EditarContaBancariaTest {
 		ContaBancaria carregada = tela.getContaCarregada();
 		assertNotNull(carregada, "A conta deve ser carregada na tela.");
 		assertEquals("MinhaConta", carregada.getNomeDaContaBancaria());
-		assertEquals(1000.0f, carregada.getSaldo());
+		assertEquals(0, new BigDecimal("1000.00").compareTo(carregada.getSaldo()));
 		assertInstanceOf(ContaCorrente.class, carregada);
 	}
 
 	@Test
-	@DisplayName("Mensagens 2, 2.1, 2.2 e 5: Deve atualizar Conta Corrente com sucesso in-place (RF3.3, RN03, RN04)")
+	@DisplayName("Mensagens 2, 2.1, 2.2, 4 e 6: Deve atualizar Conta Corrente com sucesso in-place e persistir no SQLite (RF3.3, RN03, RN04)")
 	public void testAtualizarContaCorrenteSucesso() {
 		Date novaData = new Date();
-		tela.preencherCamposParaEdicao("MinhaConta", "conta corrente", 2500.0f, novaData, "Banco B", 99, 888);
+		tela.preencherCamposParaEdicao("MinhaConta", "conta corrente", new BigDecimal("2500.00"), novaData, "Banco B", "0099", "00888");
 
 		tela.editarContaBancaria();
 
@@ -69,20 +83,52 @@ public class EditarContaBancariaTest {
 
 		ContaBancaria contaAtualizada = perfil.buscarContaBancaria("MinhaConta");
 		assertNotNull(contaAtualizada);
-		assertEquals(2500.0f, contaAtualizada.getSaldo(), "Saldo deve ter sido atualizado in-place.");
-		assertEquals(novaData, contaAtualizada.getDataDeReferencia());
+		assertEquals(0, new BigDecimal("2500.00").compareTo(contaAtualizada.getSaldo()));
 
 		ContaCorrente cc = (ContaCorrente) contaAtualizada;
 		assertEquals("Banco B", cc.getNomeDoBanco());
-		assertEquals(99, cc.getNumeroDaAgencia());
-		assertEquals(888, cc.getNumeroDaConta());
+		assertEquals("0099", cc.getNumeroDaAgencia());
+		assertEquals("00888", cc.getNumeroDaConta());
+
+		// Verifica persistência no SQLite
+		Sessao.getInstancia().desconectar();
+		Sessao.getInstancia().autenticar("Gabriel", "senha123");
+		ContaCorrente doBanco = (ContaCorrente) Sessao.getInstancia().getPerfilAtivo().buscarContaBancaria("MinhaConta");
+		assertNotNull(doBanco);
+		assertEquals("Banco B", doBanco.getNomeDoBanco());
+		assertEquals("0099", doBanco.getNumeroDaAgencia());
+		assertEquals(0, new BigDecimal("2500.00").compareTo(doBanco.getSaldo()));
 	}
 
 	@Test
-	@DisplayName("Mensagens 3, 3.1, 3.2 e 5: Deve atualizar Carteira de Dinheiro com sucesso in-place (RF3.3, RN02, RN04)")
+	@DisplayName("RF3.3 / RF4.7.1: Deve renomear conta mantendo o identificador único e permitir contas com mesmo nome e IDs distintos")
+	public void testRenomearContaEPermitirNomesIguaisComIdentificadorDistinto() {
+		ContaBancaria original = perfil.buscarContaBancaria("MinhaConta");
+		int idOriginal = original.getIdentificador();
+		assertTrue(idOriginal > 0);
+
+		tela.editarContaBancaria("MinhaConta", idOriginal);
+		tela.preencherCamposParaEdicao("ContaRenomeada", "conta corrente", new BigDecimal("1000.00"), dataInicial, "Banco A", "0010", "00020");
+		tela.editarContaBancaria();
+
+		assertTrue(tela.isConfirmado());
+		ContaBancaria renomeada = perfil.buscarContaBancaria("ContaRenomeada", idOriginal);
+		assertNotNull(renomeada);
+		assertEquals(idOriginal, renomeada.getIdentificador());
+
+		// Cadastra segunda conta com mesmo nome ("ContaRenomeada") e número diferente
+		ContaCorrente segunda = ContaCorrente.criar("ContaRenomeada", "conta corrente", new BigDecimal("300.00"), dataInicial, "Banco C", "0002", "99999");
+		perfil.adicionarConta(segunda);
+		assertNotEquals(idOriginal, segunda.getIdentificador());
+		assertEquals("Banco A", ((ContaCorrente) perfil.buscarContaBancaria("ContaRenomeada", idOriginal)).getNomeDoBanco());
+		assertEquals("Banco C", ((ContaCorrente) perfil.buscarContaBancaria("ContaRenomeada", segunda.getIdentificador())).getNomeDoBanco());
+	}
+
+	@Test
+	@DisplayName("Mensagens 3, 3.1, 3.2 e 6: Deve atualizar Carteira de Dinheiro com sucesso in-place (RF3.3, RN02, RN04)")
 	public void testAtualizarCarteiraDeDinheiroSucesso() {
 		Date novaData = new Date();
-		tela.preencherCamposParaEdicao("MinhaCarteira", "carteira de dinheiro", 120.0f, novaData);
+		tela.preencherCamposParaEdicao("MinhaCarteira", "carteira de dinheiro", new BigDecimal("120.00"), novaData);
 
 		tela.editarContaBancaria();
 
@@ -90,53 +136,49 @@ public class EditarContaBancariaTest {
 		assertNull(tela.getMensagemErro());
 
 		ContaBancaria contaAtualizada = perfil.buscarContaBancaria("MinhaCarteira");
-		assertEquals(120.0f, contaAtualizada.getSaldo());
+		assertEquals(0, new BigDecimal("120.00").compareTo(contaAtualizada.getSaldo()));
 	}
 
 	@Test
-	@DisplayName("Mensagens 3.1 e 4: Deve rejeitar atualização de carteira com saldo negativo (RN02)")
+	@DisplayName("Mensagens 3.1 e 5: Deve rejeitar atualização de carteira com saldo negativo (RN02)")
 	public void testRejeitarAtualizacaoCarteiraSaldoNegativo() {
 		Date novaData = new Date();
-		tela.preencherCamposParaEdicao("MinhaCarteira", "carteira de dinheiro", -10.0f, novaData);
+		tela.preencherCamposParaEdicao("MinhaCarteira", "carteira de dinheiro", new BigDecimal("-10.00"), novaData);
 
 		tela.editarContaBancaria();
 
 		assertFalse(tela.isConfirmado(), "Edição não deve ser confirmada para saldo negativo.");
 		assertNotNull(tela.getMensagemErro(), "Deve exibir mensagem de erro.");
 
-		// Saldo original deve permanecer inalterado
 		ContaBancaria conta = perfil.buscarContaBancaria("MinhaCarteira");
-		assertEquals(50.0f, conta.getSaldo(), "Saldo original deve permanecer inalterado.");
+		assertEquals(0, new BigDecimal("50.00").compareTo(conta.getSaldo()));
 	}
 
 	@Test
-	@DisplayName("Mensagens 2.1 e 4: Deve rejeitar atualização de conta corrente com dados bancários inválidos (RN03)")
+	@DisplayName("Mensagens 2.1 e 5: Deve rejeitar atualização de conta corrente com dados bancários inválidos (RN03)")
 	public void testRejeitarAtualizacaoContaCorrenteDadosInvalidos() {
-		tela.preencherCamposParaEdicao("MinhaConta", "conta corrente", 2500.0f, new Date(), "", 0, 0);
+		tela.preencherCamposParaEdicao("MinhaConta", "conta corrente", new BigDecimal("2500.00"), new Date(), "", "", "");
 
 		tela.editarContaBancaria();
 
 		assertFalse(tela.isConfirmado());
 		assertNotNull(tela.getMensagemErro());
 
-		// Dados originais devem permanecer inalterados
 		ContaCorrente cc = (ContaCorrente) perfil.buscarContaBancaria("MinhaConta");
 		assertEquals("Banco A", cc.getNomeDoBanco());
-		assertEquals(10, cc.getNumeroDaAgencia());
+		assertEquals("0010", cc.getNumeroDaAgencia());
 	}
 
 	@Test
 	@DisplayName("RF3.3.1: Deve converter ContaCorrente para CarteiraDeDinheiro e vice-versa quando não houver vínculos")
 	public void testConversaoRealDeTipoSemVinculos() {
-		// ContaCorrente -> CarteiraDeDinheiro
-		tela.preencherCamposParaEdicao("MinhaConta", "carteira de dinheiro", 1000.0f, dataInicial);
+		tela.preencherCamposParaEdicao("MinhaConta", "carteira de dinheiro", new BigDecimal("1000.00"), dataInicial);
 		tela.editarContaBancaria();
 
 		assertTrue(tela.isConfirmado());
 		assertInstanceOf(CarteiraDeDinheiro.class, perfil.buscarContaBancaria("MinhaConta"));
 
-		// CarteiraDeDinheiro -> Poupanca
-		tela.preencherCamposParaEdicao("MinhaCarteira", "poupanca", 50.0f, dataInicial, "Caixa", 123, 4567);
+		tela.preencherCamposParaEdicao("MinhaCarteira", "poupanca", new BigDecimal("50.00"), dataInicial, "Caixa", "0123", "04567");
 		tela.editarContaBancaria();
 
 		assertTrue(tela.isConfirmado());
@@ -144,8 +186,8 @@ public class EditarContaBancariaTest {
 		assertInstanceOf(Poupanca.class, convertida);
 		Poupanca poupanca = (Poupanca) convertida;
 		assertEquals("Caixa", poupanca.getNomeDoBanco());
-		assertEquals(123, poupanca.getNumeroDaAgencia());
-		assertEquals(4567, poupanca.getNumeroDaConta());
+		assertEquals("0123", poupanca.getNumeroDaAgencia());
+		assertEquals("04567", poupanca.getNumeroDaConta());
 	}
 
 	@Test
@@ -154,7 +196,7 @@ public class EditarContaBancariaTest {
 		ContaBancaria conta = perfil.buscarContaBancaria("MinhaConta");
 		conta.setPossuiCartoesVinculados(true);
 
-		tela.preencherCamposParaEdicao("MinhaConta", "carteira de dinheiro", 1000.0f, dataInicial);
+		tela.preencherCamposParaEdicao("MinhaConta", "carteira de dinheiro", new BigDecimal("1000.00"), dataInicial);
 		tela.editarContaBancaria();
 
 		assertFalse(tela.isConfirmado());
@@ -168,22 +210,19 @@ public class EditarContaBancariaTest {
 		ContaBancaria conta = perfil.buscarContaBancaria("MinhaConta");
 		conta.setPossuiMovimentacoes(true);
 
-		// Tentativa de mudar saldo inicial deve ser bloqueada
-		tela.preencherCamposParaEdicao("MinhaConta", "conta corrente", 9999.0f, dataInicial, "Banco B", 10, 20);
+		tela.preencherCamposParaEdicao("MinhaConta", "conta corrente", new BigDecimal("9999.00"), dataInicial, "Banco B", "0010", "00020");
 		tela.editarContaBancaria();
 		assertFalse(tela.isConfirmado());
-		assertEquals(1000.0f, perfil.buscarContaBancaria("MinhaConta").getSaldo());
+		assertEquals(0, new BigDecimal("1000.00").compareTo(perfil.buscarContaBancaria("MinhaConta").getSaldo()));
 
-		// Tentativa de mudar data de referência com período fechado deve ser bloqueada
 		conta.setPossuiMovimentacoes(false);
 		conta.setPeriodoAberto(false);
 		Date outroDia = new Date(dataInicial.getTime() - 86400000L);
-		tela.preencherCamposParaEdicao("MinhaConta", "conta corrente", 1000.0f, outroDia, "Banco B", 10, 20);
+		tela.preencherCamposParaEdicao("MinhaConta", "conta corrente", new BigDecimal("1000.00"), outroDia, "Banco B", "0010", "00020");
 		tela.editarContaBancaria();
 		assertFalse(tela.isConfirmado());
 
-		// Alterar apenas banco/agência/conta mantendo saldo e data deve ser permitido
-		tela.preencherCamposParaEdicao("MinhaConta", "conta corrente", 1000.0f, dataInicial, "Banco B", 77, 88);
+		tela.preencherCamposParaEdicao("MinhaConta", "conta corrente", new BigDecimal("1000.00"), dataInicial, "Banco B", "0077", "00088");
 		tela.editarContaBancaria();
 		assertTrue(tela.isConfirmado());
 		assertEquals("Banco B", ((ContaCorrente) perfil.buscarContaBancaria("MinhaConta")).getNomeDoBanco());

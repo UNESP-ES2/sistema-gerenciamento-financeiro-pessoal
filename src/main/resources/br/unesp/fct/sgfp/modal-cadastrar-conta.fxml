@@ -25,8 +25,8 @@
     <!-- Formulário -->
     <VBox spacing="12.0">
         <VBox spacing="6.0">
-            <Label text="Nome da Conta" styleClass="text-label" />
-            <TextField fx:id="campoNome" promptText="Ex: Inter Principal, Nubank Reserva, Carteira" />
+            <Label text="Nome da Conta (4 a 18 letras)" styleClass="text-label" />
+            <TextField fx:id="campoNome" promptText="Ex: InterPrincipal, Reserva, Carteira" />
         </VBox>
 
         <HBox spacing="12.0">
@@ -58,12 +58,12 @@
             <HBox spacing="12.0">
                 <VBox spacing="6.0" HBox.hgrow="ALWAYS">
                     <Label text="Número da Agência" styleClass="text-label" />
-                    <TextField fx:id="campoAgencia" promptText="Ex: 1" />
+                    <TextField fx:id="campoAgencia" promptText="Ex: 0001" />
                 </VBox>
 
                 <VBox spacing="6.0" HBox.hgrow="ALWAYS">
                     <Label text="Número da Conta" styleClass="text-label" />
-                    <TextField fx:id="campoNumeroConta" promptText="Ex: 123456" />
+                    <TextField fx:id="campoNumeroConta" promptText="Ex: 00123456" />
                 </VBox>
             </HBox>
         </VBox>
