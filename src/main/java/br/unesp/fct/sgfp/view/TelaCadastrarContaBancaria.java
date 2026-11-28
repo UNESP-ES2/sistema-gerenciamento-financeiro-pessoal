@@ -10,12 +10,13 @@ import javafx.scene.control.TextField;
 import javafx.scene.layout.VBox;
 import javafx.stage.Stage;
 
+import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.Date;
 
 /**
- * Tela e Controlador FXML de cadastro de novas contas bancárias e carteiras (RF3.1, RN02, RN03, RN04).
+ * Tela e Controlador FXML de cadastro de novas contas bancárias e carteiras (RF3.1, RN02, RN03, RN04, RNF4.1).
  */
 public class TelaCadastrarContaBancaria {
 
@@ -54,11 +55,11 @@ public class TelaCadastrarContaBancaria {
 	// Campos de entrada para compatibilidade headless com os testes unitários
 	private String nomeDaContaBancaria;
 	private String tipo;
-	private Float saldo;
-	private java.util.Date dataDeReferencia;
+	private BigDecimal saldo;
+	private Date dataDeReferencia;
 	private String nomeDoBanco;
-	private int numeroDaAgencia;
-	private int numeroDaConta;
+	private String numeroDaAgencia;
+	private String numeroDaConta;
 
 	public TelaCadastrarContaBancaria() {
 		this.controlador = new ControladorContaBancaria();
@@ -97,8 +98,8 @@ public class TelaCadastrarContaBancaria {
 		}
 	}
 
-	public void preencherCampos(String nomeDaContaBancaria, String tipo, Float saldo, java.util.Date dataDeReferencia,
-			String nomeDoBanco, int numeroDaAgencia, int numeroDaConta) {
+	public void preencherCampos(String nomeDaContaBancaria, String tipo, BigDecimal saldo, Date dataDeReferencia,
+			String nomeDoBanco, String numeroDaAgencia, String numeroDaConta) {
 		this.nomeDaContaBancaria = nomeDaContaBancaria;
 		this.tipo = tipo;
 		this.saldo = saldo;
@@ -108,14 +109,14 @@ public class TelaCadastrarContaBancaria {
 		this.numeroDaConta = numeroDaConta;
 	}
 
-	public void preencherCampos(String nomeDaContaBancaria, String tipo, Float saldo, java.util.Date dataDeReferencia) {
+	public void preencherCampos(String nomeDaContaBancaria, String tipo, BigDecimal saldo, Date dataDeReferencia) {
 		this.nomeDaContaBancaria = nomeDaContaBancaria;
 		this.tipo = tipo;
 		this.saldo = saldo;
 		this.dataDeReferencia = dataDeReferencia;
 		this.nomeDoBanco = null;
-		this.numeroDaAgencia = 0;
-		this.numeroDaConta = 0;
+		this.numeroDaAgencia = null;
+		this.numeroDaConta = null;
 	}
 
 	public String getMensagemErro() {
@@ -164,11 +165,15 @@ public class TelaCadastrarContaBancaria {
 			this.tipo = "carteira de dinheiro";
 		}
 
-		try {
-			String saldoTexto = campoSaldo != null && campoSaldo.getText() != null ? campoSaldo.getText().trim() : "";
-			this.saldo = !saldoTexto.isEmpty() ? Float.parseFloat(saldoTexto.replace(",", ".")) : 0.0f;
-		} catch (Exception e) {
-			this.saldo = 0.0f;
+		String saldoTexto = campoSaldo != null && campoSaldo.getText() != null ? campoSaldo.getText().trim() : "";
+		if (saldoTexto.isEmpty()) {
+			this.saldo = BigDecimal.ZERO;
+		} else {
+			try {
+				this.saldo = new BigDecimal(saldoTexto.replace(",", "."));
+			} catch (NumberFormatException e) {
+				this.saldo = null;
+			}
 		}
 
 		if (pickerData != null && pickerData.getValue() != null) {
@@ -179,27 +184,12 @@ public class TelaCadastrarContaBancaria {
 
 		if ("carteira de dinheiro".equalsIgnoreCase(this.tipo)) {
 			this.nomeDoBanco = null;
-			this.numeroDaAgencia = 0;
-			this.numeroDaConta = 0;
+			this.numeroDaAgencia = null;
+			this.numeroDaConta = null;
 		} else {
 			this.nomeDoBanco = campoBanco != null && campoBanco.getText() != null ? campoBanco.getText().trim() : "";
-			try {
-				String agTexto = campoAgencia != null && campoAgencia.getText() != null ? campoAgencia.getText().trim() : "";
-				this.numeroDaAgencia = agTexto.matches("^[0-9]{1,6}$") ? Integer.parseInt(agTexto) : -1;
-			} catch (Exception e) {
-				this.numeroDaAgencia = -1;
-			}
-			try {
-				String ccTexto = campoNumeroConta != null && campoNumeroConta.getText() != null ? campoNumeroConta.getText().trim() : "";
-				if (ccTexto.matches("^[0-9]{1,12}$")) {
-					long valor = Long.parseLong(ccTexto);
-					this.numeroDaConta = (valor > 0 && valor <= Integer.MAX_VALUE) ? (int) valor : -1;
-				} else {
-					this.numeroDaConta = -1;
-				}
-			} catch (Exception e) {
-				this.numeroDaConta = -1;
-			}
+			this.numeroDaAgencia = campoAgencia != null && campoAgencia.getText() != null ? campoAgencia.getText().trim() : "";
+			this.numeroDaConta = campoNumeroConta != null && campoNumeroConta.getText() != null ? campoNumeroConta.getText().trim() : "";
 		}
 	}
 
