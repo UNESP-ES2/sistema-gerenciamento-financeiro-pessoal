@@ -1,9 +1,11 @@
 package br.unesp.fct.sgfp.view;
 
 import br.unesp.fct.sgfp.controller.ControladorContaBancaria;
+import br.unesp.fct.sgfp.controller.ControladorLancamentoFinanceiro;
 import br.unesp.fct.sgfp.model.CarteiraDeDinheiro;
 import br.unesp.fct.sgfp.model.ContaBancaria;
 import br.unesp.fct.sgfp.model.ContaCorrente;
+import br.unesp.fct.sgfp.model.LancamentoFinanceiro;
 import br.unesp.fct.sgfp.model.ObservadorContaAtiva;
 import br.unesp.fct.sgfp.model.PerfilDeUsuario;
 import br.unesp.fct.sgfp.model.Poupanca;
@@ -33,6 +35,8 @@ import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.text.NumberFormat;
 import java.text.SimpleDateFormat;
+import java.time.YearMonth;
+import java.util.List;
 import java.util.Locale;
 
 /**
@@ -70,6 +74,27 @@ public class TelaExibirContasBancarias implements ObservadorContaAtiva {
 
 	@FXML
 	private Label labelSaldoConsolidado;
+
+	@FXML
+	private Label labelMesReferencia;
+
+	@FXML
+	private Label labelReceitasRealizadas;
+
+	@FXML
+	private Label labelReceitasPrevistas;
+
+	@FXML
+	private Label labelDespesasRealizadas;
+
+	@FXML
+	private Label labelDespesasPrevistas;
+
+	@FXML
+	private Label labelTransferenciasMes;
+
+	@FXML
+	private Label labelQtdTransferencias;
 
 	@FXML
 	private Label labelNomeContaAtiva;
@@ -214,6 +239,9 @@ public class TelaExibirContasBancarias implements ObservadorContaAtiva {
 		}
 
 		PerfilDeUsuario perfil = Sessao.getInstancia().getPerfilAtivo();
+		if (tabelaContas != null && perfil != null) {
+			perfil.carregarContasDoBanco();
+		}
 		if (labelNomeUsuario != null && perfil != null) {
 			labelNomeUsuario.setText(perfil.getNome());
 		}
@@ -239,8 +267,18 @@ public class TelaExibirContasBancarias implements ObservadorContaAtiva {
 			labelSaldoConsolidado.setText(formatoMoeda.format(saldoTotal));
 		}
 
-		// Atualiza card da Conta Ativa
+		atualizarIndicadoresMensais(perfil);
+
+		// Atualiza card da Conta Ativa utilizando o objeto atualizado do banco quando disponível
 		ContaBancaria ativa = Sessao.getInstancia().getContaAtiva();
+		if (ativa != null && ativa.getIdentificador() > 0) {
+			for (ContaBancaria c : lista) {
+				if (c.getIdentificador() == ativa.getIdentificador()) {
+					ativa = c;
+					break;
+				}
+			}
+		}
 		if (labelNomeContaAtiva != null) {
 			if (ativa != null) {
 				labelNomeContaAtiva.setText(ativa.getNomeDaContaBancaria() + " (" + formatarTipo(ativa.getTipo()) + ")");
@@ -453,6 +491,120 @@ public class TelaExibirContasBancarias implements ObservadorContaAtiva {
 			atualizarTabelaEValores();
 		} catch (IOException e) {
 			System.err.println("Erro ao abrir modal de cadastro: " + e.getMessage());
+			e.printStackTrace();
+		}
+	}
+
+	/**
+	 * Calcula o resumo consolidado do mês corrente para os KPIs do Dashboard (RF2.1.2, RF2.6, RF4.9).
+	 */
+	public ResumoMensalDashboard calcularResumoMesCorrente() {
+		PerfilDeUsuario perfil = Sessao.getInstancia().getPerfilAtivo();
+		List<ContaBancaria> contas = perfil != null ? perfil.obterContas() : List.of();
+		ControladorLancamentoFinanceiro ctrlLanc = new ControladorLancamentoFinanceiro();
+		ctrlLanc.setContasReferencia(contas);
+		YearMonth mesAtual = YearMonth.now();
+		List<LancamentoFinanceiro> lancamentosMes = ctrlLanc.consultarLancamentosFinanceiros("todos", mesAtual);
+		return ResumoMensalDashboard.calcular(contas, lancamentosMes, mesAtual);
+	}
+
+	private void atualizarIndicadoresMensais(PerfilDeUsuario perfil) {
+		if (labelMesReferencia == null && labelReceitasRealizadas == null && labelDespesasRealizadas == null
+				&& labelTransferenciasMes == null) {
+			return;
+		}
+		ResumoMensalDashboard resumo = calcularResumoMesCorrente();
+		if (labelMesReferencia != null) {
+			labelMesReferencia.setText("Referência: " + ResumoMensalDashboard.formatarCompetencia(resumo.getReferencia()));
+		}
+		if (labelReceitasRealizadas != null) {
+			labelReceitasRealizadas.setText(ResumoMensalDashboard.formatarMoeda(resumo.getReceitasRealizadas()));
+		}
+		if (labelReceitasPrevistas != null) {
+			labelReceitasPrevistas.setText("Previsto: " + ResumoMensalDashboard.formatarMoeda(resumo.getReceitasPrevistas()));
+		}
+		if (labelDespesasRealizadas != null) {
+			labelDespesasRealizadas.setText(ResumoMensalDashboard.formatarMoeda(resumo.getDespesasRealizadas()));
+		}
+		if (labelDespesasPrevistas != null) {
+			labelDespesasPrevistas.setText("Previsto: " + ResumoMensalDashboard.formatarMoeda(resumo.getDespesasPrevistas()));
+		}
+		if (labelTransferenciasMes != null) {
+			labelTransferenciasMes.setText(ResumoMensalDashboard.formatarMoeda(resumo.getTotalTransferencias()));
+		}
+		if (labelQtdTransferencias != null) {
+			int qtd = resumo.getQuantidadeTransferencias();
+			labelQtdTransferencias.setText(qtd + (qtd == 1 ? " movimentação interna" : " movimentações internas"));
+		}
+	}
+
+	@FXML
+	public void botaoAbrirLancamentos() {
+		NavegadorCenas.irParaLancamentos();
+	}
+
+	@FXML
+	public void botaoAbrirRecorrencias() {
+		NavegadorCenas.irParaRecorrencias();
+	}
+
+	@FXML
+	public void botaoNovoLancamentoRapido() {
+		abrirModalEAtualizar("/br/unesp/fct/sgfp/modal-escolher-lancamento.fxml", "SGFP - Novo Lançamento");
+	}
+
+	@FXML
+	public void botaoNovaTransferenciaRapida() {
+		abrirModalEAtualizar("/br/unesp/fct/sgfp/modal-registrar-transferencia.fxml", "SGFP - Transferência Interna");
+	}
+
+	@FXML
+	public void botaoVerExtratoContaSelecionada() {
+		ContaBancaria selecionada = tabelaContas != null ? tabelaContas.getSelectionModel().getSelectedItem() : null;
+		if (selecionada == null) {
+			exibirFeedback("Selecione uma conta na tabela para consultar o extrato.", "banner-warning");
+			return;
+		}
+		NavegadorCenas.irParaLancamentosDaConta(selecionada);
+	}
+
+	@FXML
+	public void botaoVerExtratoContaAtiva() {
+		ContaBancaria ativa = Sessao.getInstancia().getContaAtiva();
+		if (ativa == null) {
+			exibirFeedback("Selecione primeiro uma conta ativa para consultar seu extrato.", "banner-warning");
+			return;
+		}
+		NavegadorCenas.irParaLancamentosDaConta(ativa);
+	}
+
+	@FXML
+	public void botaoAcessarLancamentosPublico() {
+		NavegadorCenas.irParaAcessoProtegido(NavegadorCenas::irParaLancamentos);
+	}
+
+	@FXML
+	public void botaoAcessarRecorrenciasPublico() {
+		NavegadorCenas.irParaAcessoProtegido(NavegadorCenas::irParaRecorrencias);
+	}
+
+	private void abrirModalEAtualizar(String caminhoFxml, String titulo) {
+		try {
+			FXMLLoader loader = new FXMLLoader(getClass().getResource(caminhoFxml));
+			Parent raiz = loader.load();
+			Stage modalStage = new Stage();
+			modalStage.setTitle(titulo);
+			modalStage.initModality(Modality.WINDOW_MODAL);
+			if (tabelaContas != null && tabelaContas.getScene() != null) {
+				modalStage.initOwner(tabelaContas.getScene().getWindow());
+			}
+			modalStage.setScene(new Scene(raiz));
+			modalStage.centerOnScreen();
+			modalStage.showAndWait();
+
+			atualizarTabelaEValores();
+		} catch (IOException e) {
+			System.err.println("Erro ao abrir janela modal [" + caminhoFxml + "]: " + e.getMessage());
 			e.printStackTrace();
 		}
 	}
