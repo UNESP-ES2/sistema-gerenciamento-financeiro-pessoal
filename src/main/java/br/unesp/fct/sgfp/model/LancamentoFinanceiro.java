@@ -100,8 +100,13 @@ public abstract class LancamentoFinanceiro {
 
 	public static LancamentoFinanceiro buscarLancamentoFinanceiro(int idLancamento,
 			RepositorioDeLancamentos repositorio, List<ContaBancaria> contasConhecidas) {
+		return buscarLancamentoFinanceiro(idLancamento, repositorio, contasConhecidas, null);
+	}
+
+	public static LancamentoFinanceiro buscarLancamentoFinanceiro(int idLancamento,
+			RepositorioDeLancamentos repositorio, List<ContaBancaria> contasConhecidas, List<Cartao> cartoesConhecidos) {
 		RepositorioDeLancamentos repo = repositorio != null ? repositorio : new RepositorioDeLancamentos();
-		return repo.buscarPorId(idLancamento, contasConhecidas);
+		return repo.buscarPorId(idLancamento, contasConhecidas, cartoesConhecidos);
 	}
 
 	/**
@@ -115,6 +120,111 @@ public abstract class LancamentoFinanceiro {
 			RepositorioDeLancamentos repositorio, ContaBancaria... contasAfetadas) {
 		RepositorioDeLancamentos repo = repositorio != null ? repositorio : new RepositorioDeLancamentos();
 		repo.excluirLancamentoComSaldo(idLancamento, contasAfetadas);
+	}
+
+	/**
+	 * Gera e persiste a previsão mensal para uma recorrência ativa, no máximo uma vez por mês e sem efeito no saldo (RF4.9, RF4.26, RF4.30, RN12).
+	 */
+	public static LancamentoFinanceiro criarPrevisaoMensal(RecorrenciaMensal recorrencia) {
+		return criarPrevisaoMensal(recorrencia, LocalDate.now(), new RepositorioDeLancamentos());
+	}
+
+	public static Registro criarPrevisaoMensal(RecorrenciaMensal recorrencia, LocalDate dataReferencia,
+			RepositorioDeLancamentos repositorio) {
+		if (recorrencia == null || !recorrencia.isAtiva() || recorrencia.getConta() == null
+				|| dataReferencia == null || recorrencia.getDataInicial() == null) {
+			return null;
+		}
+		String statusConta = recorrencia.getConta().getStatus();
+		if (statusConta == null || (!"ativa".equalsIgnoreCase(statusConta.trim()) && !"ativo".equalsIgnoreCase(statusConta.trim()))) {
+			return null;
+		}
+		if (dataReferencia.isBefore(recorrencia.getDataInicial())) {
+			return null;
+		}
+
+		YearMonth mesAlvo = YearMonth.from(dataReferencia);
+		LocalDate dataOcorrencia = recorrencia.calcularDataOcorrenciaNoMes(mesAlvo);
+		if (dataOcorrencia.isBefore(recorrencia.getDataInicial())) {
+			return null;
+		}
+
+		RepositorioDeLancamentos repo = repositorio != null ? repositorio : new RepositorioDeLancamentos();
+		if (recorrencia.getIdentificador() > 0
+				&& repo.existeOcorrenciaRecorrenciaNoMes(recorrencia.getIdentificador(), mesAlvo)) {
+			return null;
+		}
+
+		Registro previsao = new Registro(
+				recorrencia.getValor(),
+				recorrencia.getNatureza(),
+				"previsto",
+				dataOcorrencia,
+				mesAlvo,
+				null,
+				recorrencia.getDescricao(),
+				recorrencia.getConta()
+		);
+		if (recorrencia.getIdentificador() > 0) {
+			previsao.setIdRecorrencia(recorrencia.getIdentificador());
+		}
+		recorrencia.getConta().setPossuiMovimentacoes(true);
+		repo.salvarRegistroComSaldo(previsao, null);
+		return previsao;
+	}
+
+	/**
+	 * Atualiza a ocorrência do mês corrente apenas se ela ainda estiver prevista/pendente (RF4.13, RF4.25).
+	 * DESVIO DCD (Astah Sprint 2): utiliza valor: BigDecimal (RNF4.1) e diaRepeticao: int no lugar de float e Date do DCD.
+	 */
+	public static void atualizarPrevisaoPendente(RecorrenciaMensal recorrencia, BigDecimal valor,
+			String descricao, int diaRepeticao) {
+		atualizarPrevisaoPendente(recorrencia, valor, descricao, diaRepeticao,
+				YearMonth.now(), new RepositorioDeLancamentos(), null);
+	}
+
+	public static void atualizarPrevisaoPendente(RecorrenciaMensal recorrencia, BigDecimal valor,
+			String descricao, int diaRepeticao, YearMonth mesCorrente,
+			RepositorioDeLancamentos repositorio, List<ContaBancaria> contasConhecidas) {
+		if (recorrencia == null || recorrencia.getIdentificador() <= 0 || mesCorrente == null) {
+			return;
+		}
+		RepositorioDeLancamentos repo = repositorio != null ? repositorio : new RepositorioDeLancamentos();
+		Registro ocorrencia = repo.buscarOcorrenciaRecorrenciaNoMes(
+				recorrencia.getIdentificador(), mesCorrente, contasConhecidas);
+		if (ocorrencia == null || !"previsto".equalsIgnoreCase(ocorrencia.getSituacao())) {
+			return;
+		}
+
+		ocorrencia.setValor(valor);
+		ocorrencia.setDescricao(descricao);
+		ocorrencia.setDataPrevistaRealizacao(RecorrenciaMensal.calcularDataNoMes(mesCorrente, diaRepeticao));
+		ocorrencia.setCompetencia(mesCorrente);
+		if (ocorrencia.getConta() == null && recorrencia.getConta() != null) {
+			ocorrencia.setConta(recorrencia.getConta());
+		}
+		repo.atualizarRegistroComSaldo(ocorrencia, null, null);
+	}
+
+	/**
+	 * Cancela a ocorrência prevista/pendente do mês corrente sem excluir seus dados do histórico (RF4.14, RF4.24, RF4.5.1).
+	 */
+	public static void cancelarPrevisaoPendente(RecorrenciaMensal recorrencia) {
+		cancelarPrevisaoPendente(recorrencia, YearMonth.now(), new RepositorioDeLancamentos(), null);
+	}
+
+	public static void cancelarPrevisaoPendente(RecorrenciaMensal recorrencia, YearMonth mesCorrente,
+			RepositorioDeLancamentos repositorio, List<ContaBancaria> contasConhecidas) {
+		if (recorrencia == null || recorrencia.getIdentificador() <= 0 || mesCorrente == null) {
+			return;
+		}
+		RepositorioDeLancamentos repo = repositorio != null ? repositorio : new RepositorioDeLancamentos();
+		Registro ocorrencia = repo.buscarOcorrenciaRecorrenciaNoMes(
+				recorrencia.getIdentificador(), mesCorrente, contasConhecidas);
+		if (ocorrencia != null && "previsto".equalsIgnoreCase(ocorrencia.getSituacao())) {
+			ocorrencia.setSituacao("cancelado");
+			repo.atualizarSituacaoRegistro(ocorrencia.getIdentificador(), "cancelado");
+		}
 	}
 
 	public int getIdentificador() {

@@ -21,6 +21,7 @@ import java.time.LocalDate;
 import java.time.LocalTime;
 import java.time.YearMonth;
 import java.time.ZoneId;
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Date;
 import java.util.List;
@@ -40,6 +41,8 @@ public class ControladorLancamentoFinanceiro {
 	private TelaEditarTransferenciaInterna telaEditarTransferencia;
 	private TelaLancamentosFinanceiros telaLancamentosFinanceiros;
 	private List<ContaBancaria> contasReferencia;
+	private List<Cartao> cartoesReferencia;
+	private ControladorRecorrenciaMensal controladorRecorrencia;
 
 	public ControladorLancamentoFinanceiro() {
 		this.repositorio = new RepositorioDeLancamentos();
@@ -75,6 +78,82 @@ public class ControladorLancamentoFinanceiro {
 
 	public void setContasReferencia(List<ContaBancaria> contasReferencia) {
 		this.contasReferencia = contasReferencia;
+	}
+
+	public void setCartoesReferencia(List<Cartao> cartoesReferencia) {
+		this.cartoesReferencia = cartoesReferencia;
+	}
+
+	public void setControladorRecorrencia(ControladorRecorrenciaMensal controladorRecorrencia) {
+		this.controladorRecorrencia = controladorRecorrencia;
+	}
+
+	/**
+	 * Consulta lançamentos financeiros filtrados por natureza e mês do ano corrente (Diagrama Exibir lançamentos financeiros, RF4.32, RF4.9, RN29).
+	 */
+	public ArrayList<LancamentoFinanceiro> consultarLancamentosFinanceiros(String filtro, int mes) {
+		YearMonth competencia = (mes >= 1 && mes <= 12) ? YearMonth.of(YearMonth.now().getYear(), mes) : null;
+		return consultarLancamentosFinanceiros(filtro, competencia);
+	}
+
+	public ArrayList<LancamentoFinanceiro> consultarLancamentosFinanceiros(String filtro, YearMonth competencia) {
+		if (competencia == null || competencia.equals(YearMonth.now())) {
+			sincronizarPrevisoesMesCorrente();
+		}
+		return repositorio.buscarPorFiltroECompetencia(filtro, competencia, obterContasConhecidas(), cartoesReferencia);
+	}
+
+	/**
+	 * Consulta movimentações em que a conta selecionada participa como conta direta, origem ou destino (Diagrama Exibir lançamentos financeiros de uma conta, RF4.33).
+	 */
+	public ArrayList<LancamentoFinanceiro> consultarLancamentosFinanceirosDeContaSelecionada(ContaBancaria conta) {
+		if (conta == null || conta.getIdentificador() <= 0) {
+			return new ArrayList<>();
+		}
+		sincronizarPrevisoesMesCorrente();
+		return repositorio.buscarPorConta(conta.getIdentificador(), obterContasConhecidas(), cartoesReferencia);
+	}
+
+	/**
+	 * Localiza um lançamento financeiro completo por identificador para visualização de detalhes (Diagrama Ver detalhes de lançamento financeiro, RF4.35).
+	 */
+	public LancamentoFinanceiro encontrarDetalhes(int identificarDoLancamentoFinanceiroSelecionado) {
+		return buscarLancamento(identificarDoLancamentoFinanceiroSelecionado);
+	}
+
+	/**
+	 * Consulta compras vinculadas a um cartão de crédito selecionado (Diagrama Exibir compras de cartão selecionado, RF4.34).
+	 */
+	public ArrayList<CompraEmCartao> exibirLancamentosDoCartaoSelecionado(int identificadorCartao) {
+		if (identificadorCartao <= 0) {
+			return new ArrayList<>();
+		}
+		return repositorio.buscarComprasPorCartao(identificadorCartao, obterContasConhecidas(), cartoesReferencia);
+	}
+
+	/**
+	 * Determina o sinal do impacto financeiro de um lançamento na perspectiva da conta consultada (RF4.33).
+	 */
+	public String obterSinalEfeitoNaConta(LancamentoFinanceiro lancamento, ContaBancaria conta) {
+		if (lancamento == null || conta == null) {
+			return "";
+		}
+		if (lancamento instanceof Registro reg) {
+			if ("receita".equalsIgnoreCase(reg.getNatureza())) {
+				return "+";
+			}
+			if ("despesa".equalsIgnoreCase(reg.getNatureza())) {
+				return "-";
+			}
+		} else if (lancamento instanceof TransferenciaInterna trans) {
+			if (trans.getContaOrigem() != null && saoMesmaConta(trans.getContaOrigem(), conta)) {
+				return "-";
+			}
+			if (trans.getContaDestino() != null && saoMesmaConta(trans.getContaDestino(), conta)) {
+				return "+";
+			}
+		}
+		return "";
 	}
 
 	/**
@@ -618,11 +697,22 @@ public class ControladorLancamentoFinanceiro {
 		return data.toInstant().atZone(ZoneId.systemDefault()).toLocalDate();
 	}
 
+	private void sincronizarPrevisoesMesCorrente() {
+		if (controladorRecorrencia != null) {
+			controladorRecorrencia.gerarPrevisoesMesCorrente();
+			return;
+		}
+		ControladorRecorrenciaMensal temp = new ControladorRecorrenciaMensal(null, repositorio);
+		temp.setContasReferencia(obterContasConhecidas());
+		temp.gerarPrevisoesMesCorrente();
+	}
+
 	private LancamentoFinanceiro buscarLancamento(int idLancamento) {
 		if (idLancamento <= 0) {
 			return null;
 		}
-		return LancamentoFinanceiro.buscarLancamentoFinanceiro(idLancamento, repositorio, obterContasConhecidas());
+		return LancamentoFinanceiro.buscarLancamentoFinanceiro(
+				idLancamento, repositorio, obterContasConhecidas(), cartoesReferencia);
 	}
 
 	private List<ContaBancaria> obterContasConhecidas() {

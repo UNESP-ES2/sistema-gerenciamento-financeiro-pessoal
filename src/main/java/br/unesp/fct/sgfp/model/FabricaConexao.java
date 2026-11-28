@@ -98,6 +98,19 @@ public class FabricaConexao {
                     FOREIGN KEY(conta_destino_id) REFERENCES conta(id)
                 );
             """);
+            stmt.execute("""
+                CREATE TABLE IF NOT EXISTS recorrencia (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    natureza TEXT NOT NULL,
+                    valor TEXT NOT NULL,
+                    descricao TEXT,
+                    conta_id INTEGER NOT NULL,
+                    data_inicio TEXT NOT NULL,
+                    dia_repeticao INTEGER NOT NULL,
+                    status TEXT NOT NULL,
+                    FOREIGN KEY(conta_id) REFERENCES conta(id)
+                );
+            """);
         } catch (SQLException e) {
             throw new RuntimeException("Erro ao inicializar o banco de dados SQLite: " + e.getMessage(), e);
         }

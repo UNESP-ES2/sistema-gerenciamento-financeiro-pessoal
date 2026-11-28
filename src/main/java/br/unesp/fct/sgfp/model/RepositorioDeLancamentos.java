@@ -364,6 +364,185 @@ public class RepositorioDeLancamentos {
 		return lista;
 	}
 
+	/**
+	 * Consulta lançamentos filtrados por natureza e competência opcional, ordenados por data decrescente e id decrescente (RF4.32, RN29).
+	 */
+	public ArrayList<LancamentoFinanceiro> buscarPorFiltroECompetencia(String filtro, YearMonth competencia,
+			List<ContaBancaria> contasConhecidas, List<Cartao> cartoesConhecidos) {
+		String filtroNorm = filtro == null ? "" : filtro.trim().toLowerCase();
+		String condicaoFiltro;
+		if (filtroNorm.isEmpty() || "todos".equals(filtroNorm) || "todas".equals(filtroNorm)) {
+			condicaoFiltro = "tipo_lancamento IN ('REGISTRO', 'TRANSFERENCIA')";
+		} else if ("receita".equals(filtroNorm)) {
+			condicaoFiltro = "tipo_lancamento = 'REGISTRO' AND LOWER(natureza) = 'receita'";
+		} else if ("despesa".equals(filtroNorm)) {
+			condicaoFiltro = "tipo_lancamento = 'REGISTRO' AND LOWER(natureza) = 'despesa'";
+		} else if ("transferência interna".equals(filtroNorm) || "transferencia interna".equals(filtroNorm)
+				|| "transferencia".equals(filtroNorm)) {
+			condicaoFiltro = "tipo_lancamento = 'TRANSFERENCIA'";
+		} else if ("compra em cartão".equals(filtroNorm) || "compra em cartao".equals(filtroNorm)
+				|| "compra".equals(filtroNorm)) {
+			condicaoFiltro = "tipo_lancamento = 'COMPRA_CARTAO'";
+		} else {
+			return new ArrayList<>();
+		}
+
+		StringBuilder sql = new StringBuilder("SELECT * FROM lancamento WHERE ").append(condicaoFiltro);
+		if (competencia != null) {
+			sql.append(" AND competencia = ?");
+		}
+		sql.append(" ORDER BY data_evento DESC, id DESC");
+
+		ArrayList<LancamentoFinanceiro> lista = new ArrayList<>();
+		List<ContaBancaria> contas = contasConhecidas != null ? contasConhecidas : new RepositorioDeContas().obterContas();
+
+		try (Connection conn = FabricaConexao.getConexao();
+			 PreparedStatement stmt = conn.prepareStatement(sql.toString())) {
+			if (competencia != null) {
+				stmt.setString(1, competencia.toString());
+			}
+			try (ResultSet rs = stmt.executeQuery()) {
+				while (rs.next()) {
+					LancamentoFinanceiro item = mapearLancamento(rs, contas, cartoesConhecidos);
+					if (item != null) {
+						lista.add(item);
+					}
+				}
+			}
+		} catch (SQLException e) {
+			throw new RuntimeException("Erro ao consultar lançamentos financeiros filtrados: " + e.getMessage(), e);
+		}
+		return lista;
+	}
+
+	/**
+	 * Consulta receitas, despesas e transferências em que a conta participa como origem ou destino (RF4.33).
+	 */
+	public ArrayList<LancamentoFinanceiro> buscarPorConta(int contaId,
+			List<ContaBancaria> contasConhecidas, List<Cartao> cartoesConhecidos) {
+		ArrayList<LancamentoFinanceiro> lista = new ArrayList<>();
+		if (contaId <= 0) {
+			return lista;
+		}
+		List<ContaBancaria> contas = contasConhecidas != null ? contasConhecidas : new RepositorioDeContas().obterContas();
+		String sql = "SELECT * FROM lancamento WHERE conta_id = ? OR conta_origem_id = ? OR conta_destino_id = ? "
+				+ "ORDER BY data_evento DESC, id DESC";
+
+		try (Connection conn = FabricaConexao.getConexao();
+			 PreparedStatement stmt = conn.prepareStatement(sql)) {
+			stmt.setInt(1, contaId);
+			stmt.setInt(2, contaId);
+			stmt.setInt(3, contaId);
+			try (ResultSet rs = stmt.executeQuery()) {
+				while (rs.next()) {
+					LancamentoFinanceiro item = mapearLancamento(rs, contas, cartoesConhecidos);
+					if (item != null) {
+						lista.add(item);
+					}
+				}
+			}
+		} catch (SQLException e) {
+			throw new RuntimeException("Erro ao consultar lançamentos da conta: " + e.getMessage(), e);
+		}
+		return lista;
+	}
+
+	/**
+	 * Consulta compras vinculadas a um cartão de crédito específico, ordenadas por data e id decrescentes (RF4.34, RN29).
+	 */
+	public ArrayList<CompraEmCartao> buscarComprasPorCartao(int cartaoId,
+			List<ContaBancaria> contasConhecidas, List<Cartao> cartoesConhecidos) {
+		ArrayList<CompraEmCartao> lista = new ArrayList<>();
+		if (cartaoId <= 0) {
+			return lista;
+		}
+		List<ContaBancaria> contas = contasConhecidas != null ? contasConhecidas : new RepositorioDeContas().obterContas();
+		String sql = "SELECT * FROM lancamento WHERE tipo_lancamento = 'COMPRA_CARTAO' AND cartao_id = ? "
+				+ "ORDER BY data_evento DESC, id DESC";
+
+		try (Connection conn = FabricaConexao.getConexao();
+			 PreparedStatement stmt = conn.prepareStatement(sql)) {
+			stmt.setInt(1, cartaoId);
+			try (ResultSet rs = stmt.executeQuery()) {
+				while (rs.next()) {
+					LancamentoFinanceiro item = mapearLancamento(rs, contas, cartoesConhecidos);
+					if (item instanceof CompraEmCartao compra) {
+						lista.add(compra);
+					}
+				}
+			}
+		} catch (SQLException e) {
+			throw new RuntimeException("Erro ao consultar compras do cartão: " + e.getMessage(), e);
+		}
+		return lista;
+	}
+
+	/**
+	 * Verifica se já existe ocorrência própria gerada para o par recorrência/mês (exclui confirmações tardias com previsao_origem_id) (RF4.9, RN12).
+	 */
+	public boolean existeOcorrenciaRecorrenciaNoMes(int recorrenciaId, YearMonth competencia) {
+		if (recorrenciaId <= 0 || competencia == null) {
+			return false;
+		}
+		String sql = "SELECT COUNT(*) FROM lancamento WHERE recorrencia_id = ? AND competencia = ? AND previsao_origem_id IS NULL";
+		try (Connection conn = FabricaConexao.getConexao();
+			 PreparedStatement stmt = conn.prepareStatement(sql)) {
+			stmt.setInt(1, recorrenciaId);
+			stmt.setString(2, competencia.toString());
+			try (ResultSet rs = stmt.executeQuery()) {
+				return rs.next() && rs.getInt(1) > 0;
+			}
+		} catch (SQLException e) {
+			throw new RuntimeException("Erro ao verificar ocorrência de recorrência no mês: " + e.getMessage(), e);
+		}
+	}
+
+	/**
+	 * Busca a ocorrência mensal própria de uma recorrência na competência informada (RF4.13, RF4.14).
+	 */
+	public Registro buscarOcorrenciaRecorrenciaNoMes(int recorrenciaId, YearMonth competencia,
+			List<ContaBancaria> contasConhecidas) {
+		if (recorrenciaId <= 0 || competencia == null) {
+			return null;
+		}
+		List<ContaBancaria> contas = contasConhecidas != null ? contasConhecidas : new RepositorioDeContas().obterContas();
+		String sql = "SELECT * FROM lancamento WHERE recorrencia_id = ? AND competencia = ? AND previsao_origem_id IS NULL LIMIT 1";
+		try (Connection conn = FabricaConexao.getConexao();
+			 PreparedStatement stmt = conn.prepareStatement(sql)) {
+			stmt.setInt(1, recorrenciaId);
+			stmt.setString(2, competencia.toString());
+			try (ResultSet rs = stmt.executeQuery()) {
+				if (rs.next()) {
+					LancamentoFinanceiro item = mapearLancamento(rs, contas, null);
+					if (item instanceof Registro reg) {
+						return reg;
+					}
+				}
+			}
+		} catch (SQLException e) {
+			throw new RuntimeException("Erro ao buscar ocorrência de recorrência no mês: " + e.getMessage(), e);
+		}
+		return null;
+	}
+
+	/**
+	 * Atualiza somente a situação de um registro preservando os demais dados para auditoria (RF4.14, RF4.5.1).
+	 */
+	public void atualizarSituacaoRegistro(int idLancamento, String novaSituacao) {
+		if (idLancamento <= 0 || novaSituacao == null) {
+			return;
+		}
+		String sql = "UPDATE lancamento SET situacao = ? WHERE id = ?";
+		try (Connection conn = FabricaConexao.getConexao();
+			 PreparedStatement stmt = conn.prepareStatement(sql)) {
+			stmt.setString(1, Registro.normalizarSituacao(novaSituacao));
+			stmt.setInt(2, idLancamento);
+			stmt.executeUpdate();
+		} catch (SQLException e) {
+			throw new RuntimeException("Erro ao atualizar situação do lançamento no SQLite: " + e.getMessage(), e);
+		}
+	}
+
 	private LancamentoFinanceiro mapearLancamento(ResultSet rs, List<ContaBancaria> contas, List<Cartao> cartoes) throws SQLException {
 		int id = rs.getInt("id");
 		String tipo = rs.getString("tipo_lancamento");
