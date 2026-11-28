@@ -75,7 +75,7 @@ public abstract class ContaBancaria {
 
 	/**
 	 * Valida entradas para carteira de dinheiro e retorna a mensagem específica de erro, ou null se válido.
-	 * Atende a RF3.1.1, RF3.1.1.1, RN02 e RN04.
+	 * Atende a RF3.1.1, RF3.1.1.1 e RN04 (admite saldo inicial positivo, zero ou negativo).
 	 */
 	public static String obterErroValidacao(String nomeDaContaBancaria, String tipo, BigDecimal saldo, Date dataDeReferencia) {
 		String erroNome = validarNomeIdentificacao(nomeDaContaBancaria);
@@ -90,9 +90,6 @@ public abstract class ContaBancaria {
 		}
 		if (dataDeReferencia == null) {
 			return "Informe a data de referência da carteira."; // RN04
-		}
-		if (saldo.compareTo(BigDecimal.ZERO) < 0) {
-			return "O saldo inicial da carteira de dinheiro não pode ser negativo."; // RN02
 		}
 		return null;
 	}

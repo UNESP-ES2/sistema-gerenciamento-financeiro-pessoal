@@ -2,6 +2,7 @@ package br.unesp.fct.sgfp.controller;
 
 import br.unesp.fct.sgfp.model.ContaBancaria;
 import br.unesp.fct.sgfp.model.PerfilDeUsuario;
+import br.unesp.fct.sgfp.model.RepositorioDeLancamentos;
 import br.unesp.fct.sgfp.model.Sessao;
 import br.unesp.fct.sgfp.view.TelaCadastrarContaBancaria;
 import br.unesp.fct.sgfp.view.TelaConsultaContaBancaria;
@@ -10,6 +11,7 @@ import br.unesp.fct.sgfp.view.TelaEditarContaBancaria;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.time.YearMonth;
 import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.Date;
@@ -124,7 +126,7 @@ public class ControladorContaBancaria {
 		if (!validacao) {
 			if (telaCadastrarContaBancaria != null) {
 				String erro = ContaBancaria.obterErroValidacao(nomeDaContaBancaria, tipo, saldo, dataDeReferencia);
-				telaCadastrarContaBancaria.exibirMensagemErro(erro != null ? erro : "Dados da carteira inválidos ou saldo inicial negativo.");
+				telaCadastrarContaBancaria.exibirMensagemErro(erro != null ? erro : "Dados da carteira inválidos.");
 			}
 			return;
 		}
@@ -275,7 +277,7 @@ public class ControladorContaBancaria {
 		if (!validacao) {
 			if (telaEditarContaBancaria != null) {
 				String erro = ContaBancaria.obterErroValidacao(nomeDaContaBancaria, tipo, saldo, dataDeReferencia);
-				telaEditarContaBancaria.exibirMensagemErro(erro != null ? erro : "Dados da carteira inválidos ou saldo inicial negativo.");
+				telaEditarContaBancaria.exibirMensagemErro(erro != null ? erro : "Dados da carteira inválidos.");
 			}
 			return;
 		}
@@ -320,10 +322,14 @@ public class ControladorContaBancaria {
 	}
 
 	/**
-	 * Valida restrições de alteração de tipo (RF3.3.1) e de saldo inicial/data de referência (RF3.4).
+	 * Valida restrições de alteração de tipo (RF3.3.1) e de saldo inicial/data de referência (RF3.4, RN04).
 	 */
 	private boolean validarRegrasDeAlteracao(ContaBancaria existente, String novoTipo, BigDecimal novoSaldo, Date novaData) {
-		if (!normalizarTipo(existente.getTipo()).equals(normalizarTipo(novoTipo)) && existente.possuiVinculosFinanceiros()) {
+		boolean temMovimentacoes = existente.possuiMovimentacoes()
+				|| (existente.getIdentificador() > 0 && new RepositorioDeLancamentos().contaPossuiMovimentacoes(existente.getIdentificador()));
+
+		if (!normalizarTipo(existente.getTipo()).equals(normalizarTipo(novoTipo))
+				&& (temMovimentacoes || existente.possuiCartoesVinculados())) {
 			if (telaEditarContaBancaria != null) {
 				telaEditarContaBancaria.exibirMensagemErro("Não é possível alterar o tipo da conta pois existem movimentações ou cartões vinculados.");
 			}
@@ -332,11 +338,19 @@ public class ControladorContaBancaria {
 
 		boolean saldoAlterado = !saldoIgual(existente.getSaldo(), novoSaldo);
 		boolean dataAlterada = !dataIgual(existente.getDataDeReferencia(), novaData);
-		if ((saldoAlterado || dataAlterada) && (existente.possuiMovimentacoes() || !existente.isPeriodoAberto())) {
-			if (telaEditarContaBancaria != null) {
-				telaEditarContaBancaria.exibirMensagemErro("Não é possível alterar o saldo inicial ou a data de referência quando há movimentações vinculadas ou o período está encerrado.");
+		if (saldoAlterado || dataAlterada) {
+			if (temMovimentacoes || !existente.isPeriodoAberto()) {
+				if (telaEditarContaBancaria != null) {
+					telaEditarContaBancaria.exibirMensagemErro("Não é possível alterar o saldo inicial ou a data de referência quando há movimentações vinculadas ou o período está encerrado.");
+				}
+				return false;
 			}
-			return false;
+			if (ehMesAnterior(existente.getDataDeReferencia()) || ehMesAnterior(novaData)) {
+				if (telaEditarContaBancaria != null) {
+					telaEditarContaBancaria.exibirMensagemErro("Não é possível alterar o saldo inicial ou a data de referência envolvendo meses anteriores ao mês corrente.");
+				}
+				return false;
+			}
 		}
 
 		return true;
@@ -358,9 +372,21 @@ public class ControladorContaBancaria {
 	private boolean dataIgual(Date a, Date b) {
 		if (a == null && b == null) return true;
 		if (a == null || b == null) return false;
-		LocalDate da = a.toInstant().atZone(ZoneId.systemDefault()).toLocalDate();
-		LocalDate db = b.toInstant().atZone(ZoneId.systemDefault()).toLocalDate();
-		return da.equals(db);
+		return converterParaLocalDate(a).equals(converterParaLocalDate(b));
+	}
+
+	private boolean ehMesAnterior(Date data) {
+		if (data == null) {
+			return false;
+		}
+		return YearMonth.from(converterParaLocalDate(data)).isBefore(YearMonth.now());
+	}
+
+	private LocalDate converterParaLocalDate(Date data) {
+		if (data instanceof java.sql.Date sqlDate) {
+			return sqlDate.toLocalDate();
+		}
+		return data.toInstant().atZone(ZoneId.systemDefault()).toLocalDate();
 	}
 
 }

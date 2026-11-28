@@ -36,6 +36,8 @@ public class CadastrarContaBancariaTest {
 		FabricaConexao.inicializarBanco();
 		try (Connection conn = FabricaConexao.getConexao();
 			 Statement stmt = conn.createStatement()) {
+			stmt.execute("DELETE FROM lancamento");
+			stmt.execute("DELETE FROM recorrencia");
 			stmt.execute("DELETE FROM conta");
 		} catch (Exception e) {
 			fail("Falha ao limpar tabela conta: " + e.getMessage());
@@ -156,16 +158,22 @@ public class CadastrarContaBancariaTest {
 	}
 
 	@Test
-	@DisplayName("Deve rejeitar Carteira de Dinheiro com saldo inicial negativo (RN02)")
-	public void testRejeitarCarteiraDeDinheiroSaldoNegativo() {
+	@DisplayName("RN04 / CT-S1-020: Deve aceitar Carteira de Dinheiro com saldo inicial zero e negativo")
+	public void testAceitarCarteiraDeDinheiroSaldoZeroENegativo() {
 		Date hoje = new Date();
-		tela.preencherCampos("CarteiraDevedora", "carteira de dinheiro", new BigDecimal("-50.00"), hoje);
-
+		tela.preencherCampos("CarteiraZero", "carteira de dinheiro", BigDecimal.ZERO, hoje);
 		tela.cadastrarContaBancaria();
 
-		assertFalse(tela.isConfirmado(), "Cadastro não deve ser confirmado para saldo negativo.");
-		assertNotNull(tela.getMensagemErro(), "Deve exibir mensagem de erro.");
-		assertEquals(0, perfil.obterContas().size(), "Nenhuma conta deve ser criada.");
+		assertTrue(tela.isConfirmado(), "Cadastro deve ser confirmado para saldo inicial zero.");
+		assertNull(tela.getMensagemErro());
+
+		tela.preencherCampos("CarteiraDevedora", "carteira de dinheiro", new BigDecimal("-10.25"), hoje);
+		tela.cadastrarContaBancaria();
+
+		assertTrue(tela.isConfirmado(), "Cadastro deve ser confirmado para saldo inicial negativo conforme RN04.");
+		assertNull(tela.getMensagemErro());
+		assertEquals(2, perfil.obterContas().size());
+		assertEquals(0, new BigDecimal("-10.25").compareTo(perfil.buscarContaBancaria("CarteiraDevedora").getSaldo()));
 	}
 
 	@Test

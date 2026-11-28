@@ -1,12 +1,14 @@
 package br.unesp.fct.sgfp;
 
 import br.unesp.fct.sgfp.controller.ControladorContaBancaria;
+import br.unesp.fct.sgfp.controller.ControladorLancamentoFinanceiro;
 import br.unesp.fct.sgfp.model.CarteiraDeDinheiro;
 import br.unesp.fct.sgfp.model.ContaBancaria;
 import br.unesp.fct.sgfp.model.ContaCorrente;
 import br.unesp.fct.sgfp.model.FabricaConexao;
 import br.unesp.fct.sgfp.model.PerfilDeUsuario;
 import br.unesp.fct.sgfp.model.Poupanca;
+import br.unesp.fct.sgfp.model.RepositorioDeLancamentos;
 import br.unesp.fct.sgfp.model.Sessao;
 import br.unesp.fct.sgfp.view.TelaEditarContaBancaria;
 import org.junit.jupiter.api.BeforeEach;
@@ -16,7 +18,11 @@ import org.junit.jupiter.api.Test;
 import java.math.BigDecimal;
 import java.sql.Connection;
 import java.sql.Statement;
+import java.time.LocalDate;
+import java.time.YearMonth;
+import java.time.ZoneId;
 import java.util.Date;
+import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -37,6 +43,8 @@ public class EditarContaBancariaTest {
 		FabricaConexao.inicializarBanco();
 		try (Connection conn = FabricaConexao.getConexao();
 			 Statement stmt = conn.createStatement()) {
+			stmt.execute("DELETE FROM lancamento");
+			stmt.execute("DELETE FROM recorrencia");
 			stmt.execute("DELETE FROM conta");
 		} catch (Exception e) {
 			fail("Falha ao limpar tabela conta: " + e.getMessage());
@@ -140,18 +148,18 @@ public class EditarContaBancariaTest {
 	}
 
 	@Test
-	@DisplayName("Mensagens 3.1 e 5: Deve rejeitar atualização de carteira com saldo negativo (RN02)")
-	public void testRejeitarAtualizacaoCarteiraSaldoNegativo() {
+	@DisplayName("RN04 / CT-S1-020: Deve permitir atualizar carteira sem vínculos para saldo inicial negativo")
+	public void testAceitarAtualizacaoCarteiraSaldoNegativoSemVinculos() {
 		Date novaData = new Date();
-		tela.preencherCamposParaEdicao("MinhaCarteira", "carteira de dinheiro", new BigDecimal("-10.00"), novaData);
+		tela.preencherCamposParaEdicao("MinhaCarteira", "carteira de dinheiro", new BigDecimal("-10.25"), novaData);
 
 		tela.editarContaBancaria();
 
-		assertFalse(tela.isConfirmado(), "Edição não deve ser confirmada para saldo negativo.");
-		assertNotNull(tela.getMensagemErro(), "Deve exibir mensagem de erro.");
+		assertTrue(tela.isConfirmado(), "Edição deve ser confirmada para saldo inicial negativo conforme RN04.");
+		assertNull(tela.getMensagemErro());
 
 		ContaBancaria conta = perfil.buscarContaBancaria("MinhaCarteira");
-		assertEquals(0, new BigDecimal("50.00").compareTo(conta.getSaldo()));
+		assertEquals(0, new BigDecimal("-10.25").compareTo(conta.getSaldo()));
 	}
 
 	@Test
@@ -226,6 +234,34 @@ public class EditarContaBancariaTest {
 		tela.editarContaBancaria();
 		assertTrue(tela.isConfirmado());
 		assertEquals("Banco B", ((ContaCorrente) perfil.buscarContaBancaria("MinhaConta")).getNomeDoBanco());
+	}
+
+	@Test
+	@DisplayName("RF3.4 / RN04 / CT-S1-023: Deve bloquear alteração de saldo/data para mês anterior e detectar movimentação persistida no SQLite")
+	public void testBloquearAlteracaoSaldoOuDataEmMesAnteriorOuComMovimentacaoNoSqlite() {
+		Date mesPassado = Date.from(LocalDate.now().minusMonths(1).atStartOfDay(ZoneId.systemDefault()).toInstant());
+		tela.preencherCamposParaEdicao("MinhaConta", "conta corrente", new BigDecimal("1000.00"), mesPassado, "Banco A", "0010", "00020");
+		tela.editarContaBancaria();
+		assertFalse(tela.isConfirmado(), "Deve rejeitar data de referência retroativa em mês anterior.");
+		assertNotNull(tela.getMensagemErro());
+
+		// Registra lançamento no SQLite, recarrega perfil do banco (flag em memória volta ao padrão false) e valida trava
+		ContaBancaria minhaConta = perfil.buscarContaBancaria("MinhaConta");
+		ControladorLancamentoFinanceiro ctrlLanc = new ControladorLancamentoFinanceiro(new RepositorioDeLancamentos());
+		ctrlLanc.setContasReferencia(List.of(minhaConta));
+		ctrlLanc.registrarLancamentoFinanceiro(new BigDecimal("100.00"), "receita", "realizado",
+				LocalDate.now(), YearMonth.now(), null, "Deposito", minhaConta);
+
+		Sessao.getInstancia().desconectar();
+		Sessao.getInstancia().autenticar("Gabriel", "senha123");
+		PerfilDeUsuario perfilRecarregado = Sessao.getInstancia().getPerfilAtivo();
+		ControladorContaBancaria ctrlContaRecarregado = new ControladorContaBancaria(perfilRecarregado);
+		TelaEditarContaBancaria telaRecarregada = new TelaEditarContaBancaria(ctrlContaRecarregado);
+
+		telaRecarregada.preencherCamposParaEdicao("MinhaConta", "conta corrente", new BigDecimal("5000.00"), dataInicial, "Banco A", "0010", "00020");
+		telaRecarregada.editarContaBancaria();
+		assertFalse(telaRecarregada.isConfirmado(), "Deve bloquear alteração de saldo inicial após detectar lançamento no SQLite.");
+		assertEquals(0, new BigDecimal("1100.00").compareTo(perfilRecarregado.buscarContaBancaria("MinhaConta").getSaldo()));
 	}
 
 }
