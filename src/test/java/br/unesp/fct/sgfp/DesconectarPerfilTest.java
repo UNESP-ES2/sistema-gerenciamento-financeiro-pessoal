@@ -9,6 +9,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
+import java.math.BigDecimal;
 import java.sql.Connection;
 import java.sql.Statement;
 
@@ -50,8 +51,8 @@ public class DesconectarPerfilTest {
 
         // Simula uma conta ativa vinculada à sessão
         ContaCorrente conta = new ContaCorrente();
-        conta.setNomeDaContaBancaria("Banco do Brasil");
-        conta.setSaldo(1000.0f);
+        conta.setNomeDaContaBancaria("BancoBrasil");
+        conta.setSaldo(new BigDecimal("1000.00"));
         sessao.setContaAtiva(conta);
         assertNotNull(sessao.getContaAtiva());
 

@@ -127,4 +127,15 @@ public class EditarPerfilTest {
 
         assertEquals("A nova senha não pode conter espaços.", tela.getMensagem());
     }
+
+    @Test
+    @DisplayName("DCD Sprint 2: ControladorPerfil.editarPerfil(nome, novaSenha, senhaAtual) deve validar senha atual e atualizar credenciais")
+    void testControladorEditarPerfilTresParametros() {
+        assertFalse(controlador.editarPerfil("NovoGabriel", "novaSenha123", "senhaErrada"));
+        assertEquals("Gabriel", sessao.getPerfilAtivo().getNome());
+
+        assertTrue(controlador.editarPerfil("NovoGabriel", "novaSenha123", "senha123"));
+        assertEquals("NovoGabriel", sessao.getPerfilAtivo().getNome());
+        assertTrue(new RepositorioDeCredenciais().verificarCredenciais("NovoGabriel", "novaSenha123"));
+    }
 }

@@ -29,6 +29,8 @@ import javafx.stage.Modality;
 import javafx.stage.Stage;
 
 import java.io.IOException;
+import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.text.NumberFormat;
 import java.text.SimpleDateFormat;
 import java.util.Locale;
@@ -43,7 +45,6 @@ public class TelaExibirContasBancarias implements ObservadorContaAtiva {
 	private String nomeDaContaBancaria;
 	private ContaBancaria contaSelecionada;
 	private ContaBancaria contaVisualizada;
-	private ContaCorrente contaCorrenteRef;
 
 	// Injeções FXML para o Dashboard
 	@FXML
@@ -108,13 +109,11 @@ public class TelaExibirContasBancarias implements ObservadorContaAtiva {
 
 	public TelaExibirContasBancarias() {
 		this.controlador = new ControladorContaBancaria();
-		this.contaCorrenteRef = new ContaCorrente();
 		Sessao.getInstancia().adicionarObservador(this);
 	}
 
 	public TelaExibirContasBancarias(ControladorContaBancaria controlador) {
 		this.controlador = controlador;
-		this.contaCorrenteRef = new ContaCorrente();
 		Sessao.getInstancia().adicionarObservador(this);
 	}
 
@@ -161,8 +160,8 @@ public class TelaExibirContasBancarias implements ObservadorContaAtiva {
 
 		if (colSaldo != null) {
 			colSaldo.setCellValueFactory(cell -> {
-				Float saldo = cell.getValue() != null ? cell.getValue().getSaldo() : 0.0f;
-				return new SimpleStringProperty(formatoMoeda.format(saldo != null ? saldo : 0.0f));
+				BigDecimal saldo = cell.getValue() != null ? cell.getValue().getSaldo() : BigDecimal.ZERO;
+				return new SimpleStringProperty(formatoMoeda.format(saldo != null ? saldo : BigDecimal.ZERO));
 			});
 		}
 
@@ -219,14 +218,14 @@ public class TelaExibirContasBancarias implements ObservadorContaAtiva {
 			labelNomeUsuario.setText(perfil.getNome());
 		}
 
-		double saldoTotal = 0.0;
+		BigDecimal saldoTotal = BigDecimal.ZERO.setScale(2, RoundingMode.HALF_UP);
 		ObservableList<ContaBancaria> lista = FXCollections.observableArrayList();
 
 		if (perfil != null && perfil.obterContas() != null) {
 			for (ContaBancaria c : perfil.obterContas()) {
 				lista.add(c);
 				if (c.getSaldo() != null) {
-					saldoTotal += c.getSaldo(); // Soma saldos de contas ativas e inativas (RN10)
+					saldoTotal = saldoTotal.add(ContaBancaria.normalizarValorMonetario(c.getSaldo())); // Soma saldos de contas ativas e inativas (RN10, RNF4.1)
 				}
 			}
 		}
@@ -360,7 +359,7 @@ public class TelaExibirContasBancarias implements ObservadorContaAtiva {
 			Parent raiz = loader.load();
 			TelaEditarContaBancaria telaEditar = loader.getController();
 			if (telaEditar != null) {
-				telaEditar.editarContaBancaria(selecionada.getNomeDaContaBancaria());
+				telaEditar.editarContaBancaria(selecionada.getNomeDaContaBancaria(), selecionada.getIdentificador());
 			}
 
 			Stage modalStage = new Stage();
@@ -416,14 +415,14 @@ public class TelaExibirContasBancarias implements ObservadorContaAtiva {
 		ContaBancaria selecionada = tabelaContas != null ? tabelaContas.getSelectionModel().getSelectedItem() : null;
 		if (selecionada != null) {
 			String status = selecionada.getStatus();
+			if (controlador == null) {
+				controlador = new ControladorContaBancaria();
+			}
 			if ("inativa".equalsIgnoreCase(status) || "inativo".equalsIgnoreCase(status)) {
-				reativarContaBancaria(selecionada.getNomeDaContaBancaria());
+				controlador.reativarContaBancaria(selecionada.getNomeDaContaBancaria(), selecionada.getIdentificador());
 				exibirFeedback("Conta '" + selecionada.getNomeDaContaBancaria() + "' reativada com sucesso!", "banner-success");
 			} else {
-				if (controlador == null) {
-					controlador = new ControladorContaBancaria();
-				}
-				controlador.inativarContaBancaria(selecionada.getNomeDaContaBancaria());
+				controlador.inativarContaBancaria(selecionada.getNomeDaContaBancaria(), selecionada.getIdentificador());
 				exibirFeedback("Conta '" + selecionada.getNomeDaContaBancaria() + "' inativada com sucesso. Saldo e histórico foram preservados.", "banner-info");
 			}
 			atualizarTabelaEValores();
@@ -575,10 +574,6 @@ public class TelaExibirContasBancarias implements ObservadorContaAtiva {
 		return contaVisualizada;
 	}
 
-	public void setContaCorrenteRef(ContaCorrente contaCorrenteRef) {
-		this.contaCorrenteRef = contaCorrenteRef;
-	}
-
 	/**
 	 * Ponto de entrada acionado pelo usuário para selecionar a conta bancária ativa (RF3.5).
 	 */
@@ -589,13 +584,13 @@ public class TelaExibirContasBancarias implements ObservadorContaAtiva {
 	}
 
 	/**
-	 * Dispara a seleção para a conta bancária (RF3.5).
+	 * Dispara a seleção para o ControladorContaBancaria conforme DCD Sprint 2 (Seção 3.1.2, RF3.5).
 	 */
 	public void selecionarContaBancaria(ContaBancaria conta) {
-		if (this.contaCorrenteRef == null) {
-			this.contaCorrenteRef = new ContaCorrente();
+		if (this.controlador == null) {
+			this.controlador = new ControladorContaBancaria();
 		}
-		this.contaCorrenteRef.selecionarContaBancaria(conta);
+		this.controlador.selecionarContaBancaria(conta);
 	}
 
 	/**

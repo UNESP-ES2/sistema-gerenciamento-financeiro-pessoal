@@ -149,6 +149,19 @@ public class ControladorPerfil {
 	}
 
 	/**
+	 * Altera os dados de nome e senha mediante confirmação da senha atual e validação sintática (DCD Sprint 2, RF1.6).
+	 */
+	public boolean editarPerfil(String nome, String novaSenha, String senhaAtual) {
+		if (!confirmarSenhaAtual(senhaAtual)) {
+			if (telaEditarPerfil != null) {
+				telaEditarPerfil.falhaDeEdicao();
+			}
+			return false;
+		}
+		return editarPerfil(nome, novaSenha);
+	}
+
+	/**
 	 * Altera os dados de nome e senha mediante validação sintática (RF1.6).
 	 */
 	public boolean editarPerfil(String nome, String senha) {

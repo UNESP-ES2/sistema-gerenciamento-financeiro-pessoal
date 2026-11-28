@@ -3,6 +3,7 @@ package br.unesp.fct.sgfp;
 import br.unesp.fct.sgfp.controller.ControladorContaBancaria;
 import br.unesp.fct.sgfp.controller.ControladorPerfil;
 import br.unesp.fct.sgfp.model.ContaCorrente;
+import br.unesp.fct.sgfp.model.FabricaConexao;
 import br.unesp.fct.sgfp.model.PerfilDeUsuario;
 import br.unesp.fct.sgfp.model.Sessao;
 import br.unesp.fct.sgfp.view.TelaAutenticacaoPerfil;
@@ -13,6 +14,9 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
+import java.math.BigDecimal;
+import java.sql.Connection;
+import java.sql.Statement;
 import java.util.Date;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -25,6 +29,14 @@ public class UiControllerTest {
 
 	@BeforeEach
 	public void setUp() {
+		FabricaConexao.setUrlBanco("jdbc:sqlite:sgfp_teste.db");
+		FabricaConexao.inicializarBanco();
+		try (Connection conn = FabricaConexao.getConexao();
+			 Statement stmt = conn.createStatement()) {
+			stmt.execute("DELETE FROM conta");
+		} catch (Exception e) {
+			fail("Falha ao limpar tabela conta: " + e.getMessage());
+		}
 		Sessao.getInstancia().desconectar();
 	}
 
@@ -110,11 +122,10 @@ public class UiControllerTest {
 	@Test
 	@DisplayName("TelaExibirContasBancarias: Deve inativar e reativar conta alternando status preservando saldo (RN05)")
 	public void testExibirContasInativarEReativar() {
-		PerfilDeUsuario perfil = new PerfilDeUsuario("titular", "senha123");
 		Sessao.getInstancia().autenticar("titular", "senha123");
 		PerfilDeUsuario perfilAtivo = Sessao.getInstancia().getPerfilAtivo();
 
-		ContaCorrente cc = ContaCorrente.criar("Inter", "conta corrente", 1500.0f, new Date(), "Inter", 1, 100);
+		ContaCorrente cc = ContaCorrente.criar("Inter", "conta corrente", new BigDecimal("1500.00"), new Date(), "Inter", "0001", "00100");
 		perfilAtivo.adicionarConta(cc);
 
 		TelaExibirContasBancarias tela = new TelaExibirContasBancarias();
@@ -124,12 +135,12 @@ public class UiControllerTest {
 		ControladorContaBancaria ctrl = new ControladorContaBancaria(perfilAtivo);
 		ctrl.inativarContaBancaria("Inter");
 		assertEquals("inativa", cc.getStatus());
-		assertEquals(1500.0f, cc.getSaldo(), "Saldo deve ser preservado ao inativar (RN05).");
+		assertEquals(0, new BigDecimal("1500.00").compareTo(cc.getSaldo()), "Saldo deve ser preservado ao inativar (RN05).");
 
 		// Reativa
 		tela.reativarContaBancaria("Inter");
 		assertEquals("ativa", cc.getStatus());
-		assertEquals(1500.0f, cc.getSaldo(), "Saldo deve ser preservado ao reativar (RN05).");
+		assertEquals(0, new BigDecimal("1500.00").compareTo(cc.getSaldo()), "Saldo deve ser preservado ao reativar (RN05).");
 	}
 
 	@Test
