@@ -6,9 +6,7 @@ import javafx.fxml.FXMLLoader;
 import javafx.scene.Parent;
 import javafx.scene.Scene;
 import javafx.scene.layout.VBox;
-import javafx.stage.Modality;
 import javafx.stage.Stage;
-import javafx.stage.Window;
 
 import java.io.IOException;
 
@@ -18,6 +16,7 @@ import java.io.IOException;
 public class TelaRegistrarLancamentoFinanceiro {
 
 	private ControladorLancamentoFinanceiro controlador;
+	private boolean transicaoConcluida;
 
 	@FXML
 	private VBox rootEscolher;
@@ -39,12 +38,18 @@ public class TelaRegistrarLancamentoFinanceiro {
 
 	@FXML
 	public void acaoEscolherRegistro() {
+		if (transicaoConcluida) {
+			return;
+		}
 		botaoEscolher("registro");
 		trocarParaModal("/br/unesp/fct/sgfp/modal-registrar-lancamento.fxml", "SGFP - Registrar Lançamento");
 	}
 
 	@FXML
 	public void acaoEscolherTransferencia() {
+		if (transicaoConcluida) {
+			return;
+		}
 		botaoEscolher("transferência interna");
 		trocarParaModal("/br/unesp/fct/sgfp/modal-registrar-transferencia.fxml", "SGFP - Registrar Transferência Interna");
 	}
@@ -55,23 +60,20 @@ public class TelaRegistrarLancamentoFinanceiro {
 	}
 
 	private void trocarParaModal(String caminhoFxml, String titulo) {
-		Window owner = (rootEscolher != null && rootEscolher.getScene() != null)
-				? ((Stage) rootEscolher.getScene().getWindow()).getOwner()
-				: null;
-		fecharJanelaAtual();
+		if (rootEscolher == null || rootEscolher.getScene() == null
+				|| !(rootEscolher.getScene().getWindow() instanceof Stage stageAtual)) {
+			return;
+		}
 		try {
 			FXMLLoader loader = new FXMLLoader(getClass().getResource(caminhoFxml));
 			Parent raiz = loader.load();
-			Stage stage = new Stage();
-			stage.setTitle(titulo);
-			stage.initModality(Modality.WINDOW_MODAL);
-			if (owner != null) {
-				stage.initOwner(owner);
-			}
-			stage.setScene(new Scene(raiz));
-			stage.centerOnScreen();
-			stage.showAndWait();
+			transicaoConcluida = true;
+			stageAtual.setTitle(titulo);
+			stageAtual.setScene(new Scene(raiz));
+			stageAtual.sizeToScene();
+			stageAtual.centerOnScreen();
 		} catch (IOException e) {
+			transicaoConcluida = false;
 			System.err.println("Erro ao abrir modal [" + caminhoFxml + "]: " + e.getMessage());
 			e.printStackTrace();
 		}
