@@ -457,6 +457,10 @@ public class TelaLancamentosFinanceiros {
 			exibirBanner(mensagemErro != null ? mensagemErro : "Somente lançamentos previstos podem ser confirmados.", "banner-warning");
 			return;
 		}
+		if (selecionado.getCompetencia() != null && selecionado.getCompetencia().isAfter(YearMonth.now())) {
+			exibirBanner("Não é possível confirmar uma previsão de mês futuro. Aguarde o mês correspondente.", "banner-warning");
+			return;
+		}
 
 		Dialog<ButtonType> dialog = new Dialog<>();
 		dialog.setTitle("Confirmar Previsão #" + selecionado.getIdentificador());
@@ -496,6 +500,18 @@ public class TelaLancamentosFinanceiros {
 		LancamentoFinanceiro selecionado = tabelaLancamentos != null ? tabelaLancamentos.getSelectionModel().getSelectedItem() : null;
 		if (selecionado == null) {
 			exibirBanner("Selecione um lançamento na tabela para excluir.", "banner-warning");
+			return;
+		}
+		if (selecionado instanceof CompraEmCartao) {
+			exibirBanner("Compras em cartão possuem fluxo próprio de cancelamento integral.", "banner-warning");
+			return;
+		}
+		if (LancamentoFinanceiro.ehMesAnterior(selecionado.getCompetencia())) {
+			exibirBanner("Não é permitido excluir lançamentos de meses anteriores.", "banner-warning");
+			return;
+		}
+		if ("cancelado".equalsIgnoreCase(selecionado.getSituacao())) {
+			exibirBanner("Lançamentos cancelados não podem ser excluídos e permanecem apenas para consulta.", "banner-warning");
 			return;
 		}
 		controlador.selecionarLancamentoFinanceiro(selecionado.getIdentificador());
@@ -549,8 +565,8 @@ public class TelaLancamentosFinanceiros {
 			recarregarFiltroContas();
 			aplicarFiltrosECarregarTabela();
 		} catch (IOException e) {
-			System.err.println("Erro ao abrir modal [" + caminhoFxml + "]: " + e.getMessage());
-			e.printStackTrace();
+			System.getLogger(TelaLancamentosFinanceiros.class.getName())
+					.log(System.Logger.Level.ERROR, "Erro ao abrir modal [" + caminhoFxml + "]", e);
 		}
 	}
 

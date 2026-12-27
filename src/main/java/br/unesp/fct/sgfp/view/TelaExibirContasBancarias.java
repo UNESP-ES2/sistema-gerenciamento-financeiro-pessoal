@@ -319,8 +319,8 @@ public class TelaExibirContasBancarias implements ObservadorContaAtiva {
 
 			atualizarTabelaEValores();
 		} catch (IOException e) {
-			System.err.println("Erro ao abrir modal de editar perfil: " + e.getMessage());
-			e.printStackTrace();
+			System.getLogger(TelaExibirContasBancarias.class.getName())
+					.log(System.Logger.Level.ERROR, "Erro ao abrir modal de editar perfil", e);
 		}
 	}
 
@@ -412,8 +412,8 @@ public class TelaExibirContasBancarias implements ObservadorContaAtiva {
 
 			atualizarTabelaEValores();
 		} catch (IOException e) {
-			System.err.println("Erro ao abrir modal de edição: " + e.getMessage());
-			e.printStackTrace();
+			System.getLogger(TelaExibirContasBancarias.class.getName())
+					.log(System.Logger.Level.ERROR, "Erro ao abrir modal de edição", e);
 		}
 	}
 
@@ -490,8 +490,8 @@ public class TelaExibirContasBancarias implements ObservadorContaAtiva {
 
 			atualizarTabelaEValores();
 		} catch (IOException e) {
-			System.err.println("Erro ao abrir modal de cadastro: " + e.getMessage());
-			e.printStackTrace();
+			System.getLogger(TelaExibirContasBancarias.class.getName())
+					.log(System.Logger.Level.ERROR, "Erro ao abrir modal de cadastro", e);
 		}
 	}
 
@@ -604,8 +604,8 @@ public class TelaExibirContasBancarias implements ObservadorContaAtiva {
 
 			atualizarTabelaEValores();
 		} catch (IOException e) {
-			System.err.println("Erro ao abrir janela modal [" + caminhoFxml + "]: " + e.getMessage());
-			e.printStackTrace();
+			System.getLogger(TelaExibirContasBancarias.class.getName())
+					.log(System.Logger.Level.ERROR, "Erro ao abrir janela modal [" + caminhoFxml + "]", e);
 		}
 	}
 

@@ -144,6 +144,12 @@ public class TelaRegistrarTransferenciaInterna {
 			return;
 		}
 
+		String erroDominio = controlador.obterErroValidacaoTransferencia(valor, data, origem, destino);
+		if (erroDominio != null) {
+			exibirMensagemErro(erroDominio);
+			return;
+		}
+
 		if (!solicitarConfirmacao("Confirmar Transferência Interna",
 				"Deseja transferir " + ResumoMensalDashboard.formatarMoeda(valor)
 						+ " de '" + origem.getNomeDaContaBancaria() + "' para '" + destino.getNomeDaContaBancaria() + "'?")) {

@@ -98,8 +98,8 @@ public class NavegadorCenas {
 			palcoPrincipal.centerOnScreen();
 			palcoPrincipal.show();
 		} catch (Exception e) {
-			System.err.println("Erro ao carregar lançamentos da conta: " + e.getMessage());
-			e.printStackTrace();
+			System.getLogger(NavegadorCenas.class.getName())
+					.log(System.Logger.Level.ERROR, "Erro ao carregar lançamentos da conta", e);
 		}
 	}
 
@@ -122,8 +122,8 @@ public class NavegadorCenas {
 			palcoPrincipal.centerOnScreen();
 			palcoPrincipal.show();
 		} catch (Exception e) {
-			System.err.println("Erro ao carregar FXML [" + caminhoFxml + "]: " + e.getMessage());
-			e.printStackTrace();
+			System.getLogger(NavegadorCenas.class.getName())
+					.log(System.Logger.Level.ERROR, "Erro ao carregar FXML [" + caminhoFxml + "]", e);
 		}
 	}
 

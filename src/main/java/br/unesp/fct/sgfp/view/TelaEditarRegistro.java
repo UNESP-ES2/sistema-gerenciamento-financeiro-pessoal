@@ -198,6 +198,13 @@ public class TelaEditarRegistro {
 				? campoDescricao.getText().trim()
 				: null;
 
+		String erroDominio = controlador.obterErroValidacaoRegistro(
+				valor, natureza, situacao, data, YearMonth.from(data), descricao, conta);
+		if (erroDominio != null) {
+			exibirMensagemErro(erroDominio);
+			return;
+		}
+
 		if (!solicitarConfirmacao("Confirmar Edição",
 				"Deseja salvar as alterações deste lançamento de " + ResumoMensalDashboard.formatarMoeda(valor) + "?")) {
 			return;

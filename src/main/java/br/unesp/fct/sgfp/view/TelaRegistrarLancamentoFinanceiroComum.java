@@ -185,6 +185,13 @@ public class TelaRegistrarLancamentoFinanceiroComum {
 				? campoDescricao.getText().trim()
 				: null;
 
+		String erroDominio = controlador.obterErroValidacaoRegistro(
+				valor, natureza, situacao, data, YearMonth.from(data), descricao, conta);
+		if (erroDominio != null) {
+			exibirMensagemErro(erroDominio);
+			return;
+		}
+
 		if (!solicitarConfirmacao("Confirmar Registro",
 				"Deseja registrar esta " + natureza + " (" + situacao + ") de "
 						+ ResumoMensalDashboard.formatarMoeda(valor) + " na conta '" + conta.getNomeDaContaBancaria() + "'?")) {

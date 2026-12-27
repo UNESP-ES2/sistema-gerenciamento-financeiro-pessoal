@@ -161,6 +161,12 @@ public class TelaEditarTransferenciaInterna {
 			return;
 		}
 
+		String erroDominio = controlador.obterErroValidacaoTransferencia(valor, data, origem, destino);
+		if (erroDominio != null) {
+			exibirMensagemErro(erroDominio);
+			return;
+		}
+
 		if (!solicitarConfirmacao("Confirmar Edição de Transferência",
 				"Deseja atualizar esta transferência para " + ResumoMensalDashboard.formatarMoeda(valor) + "?")) {
 			return;
