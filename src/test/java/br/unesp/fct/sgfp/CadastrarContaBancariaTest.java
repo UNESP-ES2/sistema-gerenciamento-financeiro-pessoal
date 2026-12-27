@@ -71,7 +71,7 @@ public class CadastrarContaBancariaTest {
 		assertEquals("conta corrente", conta.getTipo());
 		assertEquals(0, new BigDecimal("1500.00").compareTo(conta.getSaldo()));
 		assertEquals(hoje, conta.getDataDeReferencia());
-		assertEquals("ativo", conta.getStatus());
+		assertEquals("ativa", conta.getStatus());
 
 		ContaCorrente cc = (ContaCorrente) conta;
 		assertEquals("Banco do Brasil", cc.getNomeDoBanco());
@@ -129,7 +129,7 @@ public class CadastrarContaBancariaTest {
 		ContaBancaria conta = perfil.obterContas().get(0);
 		assertInstanceOf(Poupanca.class, conta, "A conta deve ser uma instância de Poupanca.");
 		assertEquals("ReservaEmergencia", conta.getNomeDaContaBancaria());
-		assertEquals("ativo", conta.getStatus());
+		assertEquals("ativa", conta.getStatus());
 
 		Poupanca poupanca = (Poupanca) conta;
 		assertEquals("Caixa", poupanca.getNomeDoBanco());
@@ -154,7 +154,7 @@ public class CadastrarContaBancariaTest {
 		assertEquals("CarteiraFisica", conta.getNomeDaContaBancaria());
 		assertEquals("carteira de dinheiro", conta.getTipo());
 		assertEquals(0, new BigDecimal("120.00").compareTo(conta.getSaldo()));
-		assertEquals("ativo", conta.getStatus());
+		assertEquals("ativa", conta.getStatus());
 	}
 
 	@Test

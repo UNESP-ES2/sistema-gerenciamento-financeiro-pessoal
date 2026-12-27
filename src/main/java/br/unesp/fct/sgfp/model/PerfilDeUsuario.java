@@ -115,12 +115,15 @@ public class PerfilDeUsuario {
 		boolean ehPoupanca = tipo != null && (tipo.equalsIgnoreCase("poupanca") || tipo.equalsIgnoreCase("poupança"));
 		boolean ehCorrente = tipo != null && tipo.equalsIgnoreCase("conta corrente");
 		BigDecimal valorNormalizado = ContaBancaria.normalizarValorMonetario(saldo);
+		boolean temMovimentacoes = contaPossuiMovimentacoesPersistidas(conta);
 
 		if (ehCorrente && conta instanceof ContaCorrente cc) {
 			cc.setNomeDaContaBancaria(nomeDaContaBancaria);
 			cc.setTipo(tipo);
-			cc.setSaldo(valorNormalizado);
-			cc.setSaldoInicial(valorNormalizado);
+			if (!temMovimentacoes) {
+				cc.setSaldo(valorNormalizado);
+				cc.setSaldoInicial(valorNormalizado);
+			}
 			cc.setDataDeReferencia(dataDeReferencia);
 			cc.setNomeDoBanco(nomeDoBanco);
 			cc.setNumeroDaAgencia(numeroDaAgencia);
@@ -129,8 +132,10 @@ public class PerfilDeUsuario {
 		} else if (ehPoupanca && conta instanceof Poupanca p) {
 			p.setNomeDaContaBancaria(nomeDaContaBancaria);
 			p.setTipo(tipo);
-			p.setSaldo(valorNormalizado);
-			p.setSaldoInicial(valorNormalizado);
+			if (!temMovimentacoes) {
+				p.setSaldo(valorNormalizado);
+				p.setSaldoInicial(valorNormalizado);
+			}
 			p.setDataDeReferencia(dataDeReferencia);
 			p.setNomeDoBanco(nomeDoBanco);
 			p.setNumeroDaAgencia(numeroDaAgencia);
@@ -163,12 +168,15 @@ public class PerfilDeUsuario {
 
 		ContaBancaria conta = contas.get(indice);
 		BigDecimal valorNormalizado = ContaBancaria.normalizarValorMonetario(saldo);
+		boolean temMovimentacoes = contaPossuiMovimentacoesPersistidas(conta);
 
 		if (conta instanceof CarteiraDeDinheiro) {
 			conta.setNomeDaContaBancaria(nomeDaContaBancaria);
 			conta.setTipo(tipo);
-			conta.setSaldo(valorNormalizado);
-			conta.setSaldoInicial(valorNormalizado);
+			if (!temMovimentacoes) {
+				conta.setSaldo(valorNormalizado);
+				conta.setSaldoInicial(valorNormalizado);
+			}
 			conta.setDataDeReferencia(dataDeReferencia);
 			getRepositorioDeContas().atualizarConta(conta);
 		} else {
@@ -180,6 +188,16 @@ public class PerfilDeUsuario {
 				atualizarReferenciaSessaoSeAtiva(conta, nova);
 			}
 		}
+	}
+
+	private boolean contaPossuiMovimentacoesPersistidas(ContaBancaria conta) {
+		if (conta == null) {
+			return false;
+		}
+		if (conta.possuiMovimentacoes()) {
+			return true;
+		}
+		return conta.getIdentificador() > 0 && new RepositorioDeLancamentos().contaPossuiMovimentacoes(conta.getIdentificador());
 	}
 
 	/**

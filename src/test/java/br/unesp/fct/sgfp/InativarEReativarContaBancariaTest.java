@@ -61,7 +61,7 @@ public class InativarEReativarContaBancariaTest {
 	@Test
 	@DisplayName("Mensagens 1 a 4 (inativarContaBancaria): Deve alterar status para 'inativa', preservar saldo e persistir no SQLite (RF3.6, RN05)")
 	public void testInativarContaBancariaSucesso() {
-		assertEquals("ativo", conta.getStatus(), "Status inicial deve ser ativo.");
+		assertEquals("ativa", conta.getStatus(), "Status inicial deve ser ativa.");
 
 		telaInativar.inativarContaBancaria("ContaInvestimento");
 

@@ -28,7 +28,7 @@ public class ContaCorrente extends ContaBancaria {
 		setSaldo(valorNormalizado);
 		setSaldoInicial(valorNormalizado);
 		setDataDeReferencia(dataDeReferencia);
-		setStatus("ativo");
+		setStatus("ativa");
 		this.nomeDoBanco = nomeDoBanco != null ? nomeDoBanco.trim() : null;
 		this.numeroDaAgencia = numeroDaAgencia != null ? numeroDaAgencia.trim() : null;
 		this.numeroDaConta = numeroDaConta != null ? numeroDaConta.trim() : null;
