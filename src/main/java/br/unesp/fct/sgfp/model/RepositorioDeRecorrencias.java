@@ -90,7 +90,93 @@ public class RepositorioDeRecorrencias {
 			stmt.setInt(2, idRecorrencia);
 			stmt.executeUpdate();
 		} catch (SQLException e) {
-			throw new RuntimeException("Erro ao atualizar status da recorrência no SQLite: " + e.getMessage(), e);
+			throw new IllegalStateException("Erro ao atualizar status da recorrência no SQLite: " + e.getMessage(), e);
+		}
+	}
+
+	/**
+	 * Atualiza a regra da recorrência e sua previsão pendente no mês corrente dentro de uma única transação SQLite (RF4.13, RNF4.3).
+	 */
+	public void editarRecorrenciaEPrevisaoAtomica(RecorrenciaMensal recorrencia, java.time.YearMonth competenciaAlvo,
+			BigDecimal novoValor, String novaDescricao, LocalDate novaDataPrevisao) {
+		if (recorrencia == null || recorrencia.getIdentificador() <= 0) {
+			return;
+		}
+		String sqlRec = "UPDATE recorrencia SET valor = ?, descricao = ?, dia_repeticao = ?, status = ? WHERE id = ?";
+		String sqlLanc = "UPDATE lancamento SET valor = ?, descricao = ?, data_evento = ? "
+				+ "WHERE recorrencia_id = ? AND competencia = ? AND previsao_origem_id IS NULL AND LOWER(situacao) = 'previsto'";
+
+		try (Connection conn = FabricaConexao.getConexao()) {
+			conn.setAutoCommit(false);
+			try (PreparedStatement stmtRec = conn.prepareStatement(sqlRec);
+				 PreparedStatement stmtLanc = conn.prepareStatement(sqlLanc)) {
+				stmtRec.setString(1, novoValor.toPlainString());
+				if (novaDescricao != null) {
+					stmtRec.setString(2, novaDescricao);
+				} else {
+					stmtRec.setNull(2, Types.VARCHAR);
+				}
+				stmtRec.setInt(3, recorrencia.getDiaDeRepeticao());
+				stmtRec.setString(4, recorrencia.getStatus());
+				stmtRec.setInt(5, recorrencia.getIdentificador());
+				stmtRec.executeUpdate();
+
+				if (competenciaAlvo != null && novaDataPrevisao != null) {
+					stmtLanc.setString(1, novoValor.toPlainString());
+					if (novaDescricao != null) {
+						stmtLanc.setString(2, novaDescricao);
+					} else {
+						stmtLanc.setNull(2, Types.VARCHAR);
+					}
+					stmtLanc.setString(3, novaDataPrevisao.toString());
+					stmtLanc.setInt(4, recorrencia.getIdentificador());
+					stmtLanc.setString(5, competenciaAlvo.toString());
+					stmtLanc.executeUpdate();
+				}
+				conn.commit();
+			} catch (SQLException e) {
+				conn.rollback();
+				throw e;
+			} finally {
+				conn.setAutoCommit(true);
+			}
+		} catch (SQLException e) {
+			throw new IllegalStateException("Erro ao editar recorrência e previsão atomicamente: " + e.getMessage(), e);
+		}
+	}
+
+	/**
+	 * Encerra a recorrência e cancela logicamente sua previsão pendente no mês corrente em única transação SQLite (RF4.14, RNF4.3).
+	 */
+	public void encerrarRecorrenciaECancelarPrevisaoAtomica(int idRecorrencia, java.time.YearMonth competenciaAlvo) {
+		if (idRecorrencia <= 0) {
+			return;
+		}
+		String sqlRec = "UPDATE recorrencia SET status = 'encerrada' WHERE id = ?";
+		String sqlLanc = "UPDATE lancamento SET situacao = 'cancelado' "
+				+ "WHERE recorrencia_id = ? AND competencia = ? AND previsao_origem_id IS NULL AND LOWER(situacao) = 'previsto'";
+
+		try (Connection conn = FabricaConexao.getConexao()) {
+			conn.setAutoCommit(false);
+			try (PreparedStatement stmtRec = conn.prepareStatement(sqlRec);
+				 PreparedStatement stmtLanc = conn.prepareStatement(sqlLanc)) {
+				stmtRec.setInt(1, idRecorrencia);
+				stmtRec.executeUpdate();
+
+				if (competenciaAlvo != null) {
+					stmtLanc.setInt(1, idRecorrencia);
+					stmtLanc.setString(2, competenciaAlvo.toString());
+					stmtLanc.executeUpdate();
+				}
+				conn.commit();
+			} catch (SQLException e) {
+				conn.rollback();
+				throw e;
+			} finally {
+				conn.setAutoCommit(true);
+			}
+		} catch (SQLException e) {
+			throw new IllegalStateException("Erro ao encerrar recorrência atomicamente: " + e.getMessage(), e);
 		}
 	}
 

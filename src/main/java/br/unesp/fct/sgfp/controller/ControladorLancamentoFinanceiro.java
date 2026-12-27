@@ -206,6 +206,7 @@ public class ControladorLancamentoFinanceiro {
 		YearMonth compFinal = competencia != null ? competencia : YearMonth.from(dataPrevistaRealizacao);
 		Registro registro = criarLancamentoFinanceiro(valor, natureza, situacao, dataPrevistaRealizacao, compFinal, horario, descricao, conta);
 
+		List<SnapshotConta> snapshots = capturarSnapshots(conta);
 		ContaBancaria contaParaSaldo = null;
 		if ("realizado".equals(registro.getSituacao())) {
 			conta.alterarSaldo(registro.getValor(), registro.getNatureza());
@@ -213,7 +214,12 @@ public class ControladorLancamentoFinanceiro {
 		}
 		conta.setPossuiMovimentacoes(true);
 
-		repositorio.salvarRegistroComSaldo(registro, contaParaSaldo);
+		try {
+			repositorio.salvarRegistroComSaldo(registro, contaParaSaldo);
+		} catch (RuntimeException e) {
+			restaurarSnapshots(snapshots);
+			throw e;
+		}
 		if (telaComum != null) {
 			telaComum.exibirMensagemConfirmacao(registro);
 		}
@@ -244,12 +250,18 @@ public class ControladorLancamentoFinanceiro {
 		}
 
 		TransferenciaInterna transferencia = criarTransferenciaInterna(valor, dataDeRealizacao, contaOrigem, contaDestino);
+		List<SnapshotConta> snapshots = capturarSnapshots(contaOrigem, contaDestino);
 		contaOrigem.diminuirSaldo(transferencia.getValor());
 		contaDestino.aumentarSaldo(transferencia.getValor());
 		contaOrigem.setPossuiMovimentacoes(true);
 		contaDestino.setPossuiMovimentacoes(true);
 
-		repositorio.salvarTransferenciaAtomica(transferencia);
+		try {
+			repositorio.salvarTransferenciaAtomica(transferencia);
+		} catch (RuntimeException e) {
+			restaurarSnapshots(snapshots);
+			throw e;
+		}
 		if (telaTransferencia != null) {
 			telaTransferencia.exibirMensagemConfirmacao(transferencia);
 		}
@@ -325,8 +337,14 @@ public class ControladorLancamentoFinanceiro {
 		String naturezaAntiga = existente.getNatureza();
 		String situacaoAntiga = existente.getSituacao();
 
-		if ("realizado".equalsIgnoreCase(situacaoAntiga) && contaAntiga != null) {
-			contaAntiga.reverterEfeitos(valorAntigo, naturezaAntiga);
+		boolean mesmaContaPorId = contaAntiga != null && conta != null
+				&& contaAntiga.getIdentificador() > 0
+				&& contaAntiga.getIdentificador() == conta.getIdentificador();
+		ContaBancaria contaParaEstorno = mesmaContaPorId ? conta : contaAntiga;
+
+		List<SnapshotConta> snapshots = capturarSnapshots(contaAntiga, conta);
+		if ("realizado".equalsIgnoreCase(situacaoAntiga) && contaParaEstorno != null) {
+			contaParaEstorno.reverterEfeitos(valorAntigo, naturezaAntiga);
 		}
 
 		YearMonth compFinal = competencia != null ? competencia : YearMonth.from(dataPrevistaRealizacao);
@@ -338,6 +356,10 @@ public class ControladorLancamentoFinanceiro {
 			conta.alterarSaldo(novoValor, novaNatureza);
 		}
 		conta.setPossuiMovimentacoes(true);
+		if (mesmaContaPorId && contaAntiga != conta) {
+			contaAntiga.setSaldo(conta.getSaldo());
+			contaAntiga.setPossuiMovimentacoes(true);
+		}
 
 		existente.setValor(novoValor);
 		existente.setNatureza(novaNatureza);
@@ -348,7 +370,12 @@ public class ControladorLancamentoFinanceiro {
 		existente.setDescricao(descricao);
 		existente.setConta(conta);
 
-		repositorio.atualizarRegistroComSaldo(existente, contaAntiga, conta);
+		try {
+			repositorio.atualizarRegistroComSaldo(existente, mesmaContaPorId ? conta : contaAntiga, conta);
+		} catch (RuntimeException e) {
+			restaurarSnapshots(snapshots);
+			throw e;
+		}
 		if (telaEditarRegistro != null) {
 			telaEditarRegistro.exibirMensagemConfirmacao();
 		}
@@ -379,7 +406,13 @@ public class ControladorLancamentoFinanceiro {
 		ContaBancaria destinoAntigo = existente.getContaDestino();
 		BigDecimal valorAnterior = existente.getValor();
 
-		reverterEfeitosTransferencia(origemAntiga, destinoAntigo, valorAnterior);
+		List<SnapshotConta> snapshots = capturarSnapshots(origemAntiga, destinoAntigo, contaOrigem, contaDestino);
+
+		// Unifica referências que representam o mesmo identificador de conta para não perder estornos (CT-S2-033)
+		ContaBancaria origemEstorno = resolverInstanciaCanonica(origemAntiga, contaOrigem, contaDestino);
+		ContaBancaria destinoEstorno = resolverInstanciaCanonica(destinoAntigo, contaOrigem, contaDestino);
+
+		reverterEfeitosTransferencia(origemEstorno, destinoEstorno, valorAnterior);
 
 		BigDecimal novoValor = ContaBancaria.normalizarValorMonetario(valor);
 		contaOrigem.diminuirSaldo(novoValor);
@@ -387,12 +420,20 @@ public class ControladorLancamentoFinanceiro {
 		contaOrigem.setPossuiMovimentacoes(true);
 		contaDestino.setPossuiMovimentacoes(true);
 
+		sincronizarInstanciaEspelho(origemAntiga, origemEstorno);
+		sincronizarInstanciaEspelho(destinoAntigo, destinoEstorno);
+
 		existente.setValor(novoValor);
 		existente.setDataDeRealizacao(dataDeRealizacao);
 		existente.setContaOrigem(contaOrigem);
 		existente.setContaDestino(contaDestino);
 
-		repositorio.atualizarTransferenciaAtomica(existente, origemAntiga, destinoAntigo);
+		try {
+			repositorio.atualizarTransferenciaAtomica(existente, origemEstorno, destinoEstorno);
+		} catch (RuntimeException e) {
+			restaurarSnapshots(snapshots);
+			throw e;
+		}
 		if (telaEditarTransferencia != null) {
 			telaEditarTransferencia.exibirMensagemConfirmacao();
 		}
@@ -446,14 +487,24 @@ public class ControladorLancamentoFinanceiro {
 			notificarErroTelaPrincipal("Não é permitido excluir lançamentos de meses anteriores.");
 			return false;
 		}
+		if ("cancelado".equalsIgnoreCase(encontrado.getSituacao())) {
+			notificarErroTelaPrincipal("Lançamentos cancelados não podem ser excluídos e permanecem apenas para consulta.");
+			return false;
+		}
 
 		if (encontrado instanceof Registro reg) {
 			ContaBancaria conta = reg.getConta();
-			if ("realizado".equalsIgnoreCase(reg.getSituacao()) && conta != null) {
-				conta.reverterEfeitos(reg.getValor(), reg.getNatureza());
-				LancamentoFinanceiro.removerLancamentoFinanceiro(idLancamento, repositorio, conta);
-			} else {
-				LancamentoFinanceiro.removerLancamentoFinanceiro(idLancamento, repositorio);
+			List<SnapshotConta> snapshots = capturarSnapshots(conta);
+			try {
+				if ("realizado".equalsIgnoreCase(reg.getSituacao()) && conta != null) {
+					conta.reverterEfeitos(reg.getValor(), reg.getNatureza());
+					LancamentoFinanceiro.removerLancamentoFinanceiro(idLancamento, repositorio, conta);
+				} else {
+					LancamentoFinanceiro.removerLancamentoFinanceiro(idLancamento, repositorio);
+				}
+			} catch (RuntimeException e) {
+				restaurarSnapshots(snapshots);
+				throw e;
 			}
 			if (telaLancamentosFinanceiros != null) {
 				telaLancamentosFinanceiros.atualizarVisualizacao(conta);
@@ -464,8 +515,14 @@ public class ControladorLancamentoFinanceiro {
 		if (encontrado instanceof TransferenciaInterna trans) {
 			ContaBancaria origem = trans.getContaOrigem();
 			ContaBancaria destino = trans.getContaDestino();
-			reverterEfeitosTransferencia(origem, destino, trans.getValor());
-			LancamentoFinanceiro.removerLancamentoFinanceiro(idLancamento, repositorio, origem, destino);
+			List<SnapshotConta> snapshots = capturarSnapshots(origem, destino);
+			try {
+				reverterEfeitosTransferencia(origem, destino, trans.getValor());
+				LancamentoFinanceiro.removerLancamentoFinanceiro(idLancamento, repositorio, origem, destino);
+			} catch (RuntimeException e) {
+				restaurarSnapshots(snapshots);
+				throw e;
+			}
 			if (telaLancamentosFinanceiros != null) {
 				telaLancamentosFinanceiros.atualizarVisualizacao(origem);
 			}
@@ -513,12 +570,23 @@ public class ControladorLancamentoFinanceiro {
 			return false;
 		}
 
+		if (previsao.getCompetencia() != null && previsao.getCompetencia().isAfter(YearMonth.now())) {
+			notificarErroTelaPrincipal("Não é possível confirmar uma previsão de mês futuro. Aguarde o mês correspondente.");
+			return false;
+		}
+
 		boolean mesCorrente = LancamentoFinanceiro.ehMesCorrente(previsao.getCompetencia());
+		List<SnapshotConta> snapshots = capturarSnapshots(conta);
 		if (mesCorrente) {
 			previsao.confirmarRealizacao(valorDeRealizacao, dataDeRealizacao);
 			conta.alterarSaldo(previsao.getValor(), previsao.getNatureza());
 			conta.setPossuiMovimentacoes(true);
-			repositorio.confirmarPrevisaoNoMesCorrenteAtomica(previsao, conta);
+			try {
+				repositorio.confirmarPrevisaoNoMesCorrenteAtomica(previsao, conta);
+			} catch (RuntimeException e) {
+				restaurarSnapshots(snapshots);
+				throw e;
+			}
 		} else {
 			if (repositorio.existeRealizadoVinculado(previsao.getIdentificador())) {
 				notificarErroTelaPrincipal("Esta previsão histórica já foi confirmada anteriormente.");
@@ -527,7 +595,12 @@ public class ControladorLancamentoFinanceiro {
 			Registro realizado = previsao.criarRealizadoVinculado(valorDeRealizacao, dataDeRealizacao);
 			conta.alterarSaldo(realizado.getValor(), realizado.getNatureza());
 			conta.setPossuiMovimentacoes(true);
-			repositorio.confirmarPrevisaoHistoricaAtomica(realizado, conta);
+			try {
+				repositorio.confirmarPrevisaoHistoricaAtomica(realizado, conta);
+			} catch (RuntimeException e) {
+				restaurarSnapshots(snapshots);
+				throw e;
+			}
 		}
 
 		if (telaLancamentosFinanceiros != null) {
@@ -572,7 +645,7 @@ public class ControladorLancamentoFinanceiro {
 		return null;
 	}
 
-	private String obterErroValidacaoRegistro(BigDecimal valor, String natureza, String situacao,
+	public String obterErroValidacaoRegistro(BigDecimal valor, String natureza, String situacao,
 			LocalDate dataPrevistaRealizacao, YearMonth competencia, String descricao, ContaBancaria conta) {
 		String erroCampos = obterErroValidacaoCamposRegistro(valor, natureza, situacao, dataPrevistaRealizacao, competencia, descricao);
 		if (erroCampos != null) {
@@ -591,7 +664,7 @@ public class ControladorLancamentoFinanceiro {
 		return null;
 	}
 
-	private String obterErroValidacaoTransferencia(BigDecimal valor, LocalDate dataDeRealizacao,
+	public String obterErroValidacaoTransferencia(BigDecimal valor, LocalDate dataDeRealizacao,
 			ContaBancaria contaOrigem, ContaBancaria contaDestino) {
 		if (!LancamentoFinanceiro.validarValorMonetario(valor)) {
 			return "O valor da transferência deve ser maior que zero, com no máximo 12 dígitos inteiros e 2 casas decimais.";
@@ -741,6 +814,54 @@ public class ControladorLancamentoFinanceiro {
 	private void notificarErroTelaPrincipal(String mensagem) {
 		if (telaLancamentosFinanceiros != null) {
 			telaLancamentosFinanceiros.exibirMensagemErro(mensagem);
+		}
+	}
+
+	private record SnapshotConta(ContaBancaria conta, BigDecimal saldo, boolean possuiMovimentacoes) {
+		void restaurar() {
+			conta.setSaldo(saldo);
+			conta.setPossuiMovimentacoes(possuiMovimentacoes);
+		}
+	}
+
+	private List<SnapshotConta> capturarSnapshots(ContaBancaria... contas) {
+		List<SnapshotConta> snapshots = new ArrayList<>();
+		if (contas == null) {
+			return snapshots;
+		}
+		for (ContaBancaria c : contas) {
+			if (c != null && snapshots.stream().noneMatch(s -> s.conta() == c)) {
+				snapshots.add(new SnapshotConta(c, c.getSaldo(), c.possuiMovimentacoes()));
+			}
+		}
+		return snapshots;
+	}
+
+	private void restaurarSnapshots(List<SnapshotConta> snapshots) {
+		if (snapshots == null) {
+			return;
+		}
+		for (SnapshotConta s : snapshots) {
+			s.restaurar();
+		}
+	}
+
+	private ContaBancaria resolverInstanciaCanonica(ContaBancaria alvo, ContaBancaria... preferenciais) {
+		if (alvo == null || alvo.getIdentificador() <= 0 || preferenciais == null) {
+			return alvo;
+		}
+		for (ContaBancaria pref : preferenciais) {
+			if (pref != null && pref.getIdentificador() == alvo.getIdentificador()) {
+				return pref;
+			}
+		}
+		return alvo;
+	}
+
+	private void sincronizarInstanciaEspelho(ContaBancaria original, ContaBancaria canonica) {
+		if (original != null && canonica != null && original != canonica) {
+			original.setSaldo(canonica.getSaldo());
+			original.setPossuiMovimentacoes(canonica.possuiMovimentacoes());
 		}
 	}
 
