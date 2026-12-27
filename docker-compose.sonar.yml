@@ -1,0 +1,6 @@
+services:
+  sonarqube:
+    image: sonarqube:community
+    container_name: sgfp-sonarqube
+    ports:
+      - "9000:9000"
