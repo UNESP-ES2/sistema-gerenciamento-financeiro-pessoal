@@ -22,12 +22,20 @@ public class TelaCadastrarPerfil {
 	private PasswordField campoConfirmacaoSenha;
 
 	@FXML
+	private TextField campoPerguntaSeguranca;
+
+	@FXML
+	private TextField campoRespostaSeguranca;
+
+	@FXML
 	private Label labelMensagem;
 
 	private ControladorPerfil controlador;
 	private String nomeEntrada;
 	private String senhaEntrada;
 	private String confirmacaoEntrada;
+	private String perguntaSegurancaEntrada;
+	private String respostaSegurancaEntrada;
 	private String mensagem;
 
 	public TelaCadastrarPerfil() {
@@ -42,6 +50,12 @@ public class TelaCadastrarPerfil {
 		this.nomeEntrada = nome;
 		this.senhaEntrada = senha;
 		this.confirmacaoEntrada = confirmacao;
+	}
+
+	public void preencherCampos(String nome, String senha, String confirmacao, String perguntaSeguranca, String respostaSeguranca) {
+		preencherCampos(nome, senha, confirmacao);
+		this.perguntaSegurancaEntrada = perguntaSeguranca;
+		this.respostaSegurancaEntrada = respostaSeguranca;
 	}
 
 	public String getMensagem() {
@@ -72,6 +86,12 @@ public class TelaCadastrarPerfil {
 		String nome = (campoNome != null && campoNome.getText() != null) ? campoNome.getText().trim() : (nomeEntrada != null ? nomeEntrada : "");
 		String senha = (campoSenha != null && campoSenha.getText() != null) ? campoSenha.getText() : (senhaEntrada != null ? senhaEntrada : "");
 		String confirmacao = (campoConfirmacaoSenha != null && campoConfirmacaoSenha.getText() != null) ? campoConfirmacaoSenha.getText() : (confirmacaoEntrada != null ? confirmacaoEntrada : "");
+		String perguntaSeguranca = (campoPerguntaSeguranca != null && campoPerguntaSeguranca.getText() != null)
+				? campoPerguntaSeguranca.getText().trim()
+				: (perguntaSegurancaEntrada != null ? perguntaSegurancaEntrada.trim() : "");
+		String respostaSeguranca = (campoRespostaSeguranca != null && campoRespostaSeguranca.getText() != null)
+				? campoRespostaSeguranca.getText().trim()
+				: (respostaSegurancaEntrada != null ? respostaSegurancaEntrada.trim() : "");
 
 		// Validações defensivas de interface com feedbacks amigáveis e imediatos (RF1.1, RNF5.3)
 		if (campoNome != null && campoSenha != null) {
@@ -111,6 +131,14 @@ public class TelaCadastrarPerfil {
 				exibirMensagemErro("A confirmação da senha não confere com a senha digitada.");
 				return;
 			}
+			if (campoPerguntaSeguranca != null && perguntaSeguranca.isEmpty()) {
+				exibirMensagemErro("Informe uma pergunta de segurança para recuperação de acesso.");
+				return;
+			}
+			if (campoRespostaSeguranca != null && respostaSeguranca.isEmpty()) {
+				exibirMensagemErro("Informe a resposta da pergunta de segurança.");
+				return;
+			}
 		} else {
 			// Compatibilidade headless com testes unitários
 			if (!senha.isEmpty() && !confirmacao.isEmpty() && !senha.equals(confirmacao)) {
@@ -124,7 +152,7 @@ public class TelaCadastrarPerfil {
 		}
 
 		controlador.setTelaCadastrarPerfil(this);
-		boolean verificar = controlador.cadastrarPerfil(nome, senha);
+		boolean verificar = controlador.cadastrarPerfil(nome, senha, perguntaSeguranca, respostaSeguranca);
 
 		if (verificar) {
 			this.mensagem = "Perfil cadastrado com sucesso!";
@@ -183,6 +211,8 @@ public class TelaCadastrarPerfil {
 		if (campoNome != null) campoNome.clear();
 		if (campoSenha != null) campoSenha.clear();
 		if (campoConfirmacaoSenha != null) campoConfirmacaoSenha.clear();
+		if (campoPerguntaSeguranca != null) campoPerguntaSeguranca.clear();
+		if (campoRespostaSeguranca != null) campoRespostaSeguranca.clear();
 		NavegadorCenas.limparAcaoPosAutenticacao();
 		if (NavegadorCenas.getPalcoPrincipal() != null) {
 			NavegadorCenas.irParaDashboard();

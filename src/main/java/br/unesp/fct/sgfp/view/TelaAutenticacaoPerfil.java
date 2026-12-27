@@ -138,29 +138,19 @@ public class TelaAutenticacaoPerfil {
 		}
 
 		if (controlador != null) {
+			this.mensagem = null;
 			controlador.setTelaAutenticacaoPerfil(this);
 			boolean verificar = controlador.esqueceuSenha(nome);
 
 			if (verificar) {
-				this.mensagem = "Senha redefinida e autenticado com sucesso!";
+				if (campoSenha != null) {
+					campoSenha.clear();
+				}
+				this.mensagem = "Senha redefinida com sucesso! Faça login com a nova senha.";
 				if (labelMensagem != null) {
 					labelMensagem.getStyleClass().removeAll("banner-error", "banner-warning");
 					if (!labelMensagem.getStyleClass().contains("banner-success")) {
 						labelMensagem.getStyleClass().add("banner-success");
-					}
-					labelMensagem.setText(this.mensagem);
-				}
-				if (NavegadorCenas.getPalcoPrincipal() != null) {
-					NavegadorCenas.irParaDashboard();
-				} else {
-					fecharJanela();
-				}
-			} else if (this.mensagem == null || this.mensagem.isEmpty()) {
-				this.mensagem = "Usuário não encontrado.";
-				if (labelMensagem != null) {
-					labelMensagem.getStyleClass().removeAll("banner-success", "banner-warning");
-					if (!labelMensagem.getStyleClass().contains("banner-error")) {
-						labelMensagem.getStyleClass().add("banner-error");
 					}
 					labelMensagem.setText(this.mensagem);
 				}
@@ -169,11 +159,29 @@ public class TelaAutenticacaoPerfil {
 	}
 
 	/**
+	 * Exibe mensagem genérica de falha na recuperação sem revelar se o nome existe (RF1.8, RNF1.1).
+	 */
+	public void falhaDeRecuperacao() {
+		this.mensagem = "Não foi possível redefinir a senha. Verifique os dados informados.";
+		if (labelMensagem != null) {
+			labelMensagem.getStyleClass().removeAll("banner-success", "banner-warning");
+			if (!labelMensagem.getStyleClass().contains("banner-error")) {
+				labelMensagem.getStyleClass().add("banner-error");
+			}
+			labelMensagem.setText(this.mensagem);
+		}
+	}
+
+	/**
 	 * Exibe mensagem de erro quando a nova senha não atende aos critérios (RF1.1.2).
 	 */
 	public void falhaDeEdicao() {
-		this.mensagem = "Falha na edição da senha: senha inválida.";
+		this.mensagem = "Falha na edição da senha: senha inválida ou confirmação divergente.";
 		if (labelMensagem != null) {
+			labelMensagem.getStyleClass().removeAll("banner-success", "banner-warning");
+			if (!labelMensagem.getStyleClass().contains("banner-error")) {
+				labelMensagem.getStyleClass().add("banner-error");
+			}
 			labelMensagem.setText(this.mensagem);
 		}
 	}
