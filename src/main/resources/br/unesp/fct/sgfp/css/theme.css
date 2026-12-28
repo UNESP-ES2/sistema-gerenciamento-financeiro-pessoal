@@ -298,3 +298,73 @@
     -fx-background: #FAF5FF;
     -fx-border-color: transparent;
 }
+
+/* Seletores e Data (RNF5.1, RNF5.4) */
+.combo-box, .date-picker {
+    -fx-background-color: #FFFFFF;
+    -fx-background-radius: 8px;
+    -fx-border-color: #CBD5E1;
+    -fx-border-radius: 8px;
+    -fx-border-width: 1.5px;
+}
+
+.combo-box:focused, .date-picker:focused {
+    -fx-border-color: #7C3AED;
+    -fx-effect: dropshadow(gaussian, rgba(124, 58, 237, 0.25), 8, 0, 0, 0);
+}
+
+.date-picker > .text-field {
+    -fx-border-width: 0;
+    -fx-background-color: transparent;
+    -fx-padding: 8px 12px;
+}
+
+/* Destaque de campo obrigatório ausente ou inválido (RNF2.2) */
+.field-error {
+    -fx-border-color: #DC2626 !important;
+    -fx-background-color: #FEF2F2 !important;
+}
+
+/* Badges de situação de lançamento */
+.badge-realizado {
+    -fx-background-color: #DCFCE7;
+    -fx-text-fill: #15803D;
+    -fx-font-size: 11px;
+    -fx-font-weight: bold;
+    -fx-background-radius: 12px;
+    -fx-padding: 3px 10px;
+}
+
+.badge-previsto {
+    -fx-background-color: #FEF3C7;
+    -fx-text-fill: #92400E;
+    -fx-font-size: 11px;
+    -fx-font-weight: bold;
+    -fx-background-radius: 12px;
+    -fx-padding: 3px 10px;
+}
+
+.badge-cancelado {
+    -fx-background-color: #F1F5F9;
+    -fx-text-fill: #64748B;
+    -fx-font-size: 11px;
+    -fx-font-weight: bold;
+    -fx-background-radius: 12px;
+    -fx-padding: 3px 10px;
+}
+
+/* Cores semânticas para indicadores KPI */
+.kpi-positive {
+    -fx-text-fill: #15803D;
+    -fx-font-weight: bold;
+}
+
+.kpi-negative {
+    -fx-text-fill: #B91C1C;
+    -fx-font-weight: bold;
+}
+
+.kpi-neutral {
+    -fx-text-fill: #553C9A;
+    -fx-font-weight: bold;
+}

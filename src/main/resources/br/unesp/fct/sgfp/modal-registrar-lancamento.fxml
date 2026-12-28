@@ -1,0 +1,71 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<?import javafx.geometry.Insets?>
+<?import javafx.scene.control.Button?>
+<?import javafx.scene.control.ComboBox?>
+<?import javafx.scene.control.DatePicker?>
+<?import javafx.scene.control.Label?>
+<?import javafx.scene.control.TextField?>
+<?import javafx.scene.layout.HBox?>
+<?import javafx.scene.layout.VBox?>
+
+<VBox spacing="16.0" stylesheets="@css/theme.css" prefWidth="500.0"
+      xmlns="http://javafx.com/javafx/21" xmlns:fx="http://javafx.com/fxml/1"
+      fx:controller="br.unesp.fct.sgfp.view.TelaRegistrarLancamentoFinanceiroComum">
+    <padding>
+        <Insets bottom="24.0" left="24.0" right="24.0" top="24.0" />
+    </padding>
+
+    <VBox spacing="4.0" styleClass="card-header">
+        <Label text="Registrar Receita ou Despesa" styleClass="title-medium" />
+        <Label text="Preencha os dados do lançamento vinculado a uma conta bancária ativa" styleClass="subtitle" wrapText="true" />
+    </VBox>
+
+    <VBox spacing="12.0">
+        <HBox spacing="12.0">
+            <VBox spacing="6.0" HBox.hgrow="ALWAYS">
+                <Label text="Natureza *" styleClass="text-label" />
+                <ComboBox fx:id="comboNatureza" maxWidth="Infinity" />
+            </VBox>
+
+            <VBox spacing="6.0" HBox.hgrow="ALWAYS">
+                <Label text="Situação *" styleClass="text-label" />
+                <ComboBox fx:id="comboSituacao" maxWidth="Infinity" />
+            </VBox>
+        </HBox>
+
+        <VBox spacing="6.0">
+            <Label text="Conta Bancária Ativa *" styleClass="text-label" />
+            <ComboBox fx:id="comboConta" maxWidth="Infinity" promptText="Selecione a conta..." />
+        </VBox>
+
+        <HBox spacing="12.0">
+            <VBox spacing="6.0" HBox.hgrow="ALWAYS">
+                <Label text="Valor (R$) *" styleClass="text-label" />
+                <TextField fx:id="campoValor" promptText="Ex: 150,00" />
+            </VBox>
+
+            <VBox spacing="6.0" HBox.hgrow="ALWAYS">
+                <Label text="Data do Lançamento *" styleClass="text-label" />
+                <DatePicker fx:id="pickerData" maxWidth="Infinity" />
+            </VBox>
+
+            <VBox spacing="6.0" prefWidth="110.0">
+                <Label text="Horário (opcional)" styleClass="text-label" />
+                <TextField fx:id="campoHorario" promptText="HH:mm" />
+            </VBox>
+        </HBox>
+
+        <VBox spacing="6.0">
+            <Label text="Descrição (opcional, até 150 caracteres)" styleClass="text-label" />
+            <TextField fx:id="campoDescricao" promptText="Ex: Supermercado, Salário, Energia elétrica" />
+        </VBox>
+    </VBox>
+
+    <Label fx:id="labelFeedback" wrapText="true" maxWidth="Infinity" />
+
+    <HBox spacing="12.0" alignment="CENTER_RIGHT">
+        <Button text="Cancelar" onAction="#acaoCancelar" styleClass="btn-secondary" />
+        <Button text="Registrar Lançamento" onAction="#acaoSalvar" styleClass="btn-primary" />
+    </HBox>
+</VBox>

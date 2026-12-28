@@ -1,8 +1,10 @@
 package br.unesp.fct.sgfp;
 
+import br.unesp.fct.sgfp.controller.ControladorContaBancaria;
 import br.unesp.fct.sgfp.model.CarteiraDeDinheiro;
 import br.unesp.fct.sgfp.model.ContaBancaria;
 import br.unesp.fct.sgfp.model.ContaCorrente;
+import br.unesp.fct.sgfp.model.FabricaConexao;
 import br.unesp.fct.sgfp.model.PerfilDeUsuario;
 import br.unesp.fct.sgfp.model.Poupanca;
 import br.unesp.fct.sgfp.model.Sessao;
@@ -11,17 +13,19 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
+import java.math.BigDecimal;
+import java.sql.Connection;
+import java.sql.Statement;
 import java.util.Date;
 
 import static org.junit.jupiter.api.Assertions.*;
 
 /**
- * Testes unitários para o Diagrama de Colaboração 'selecionarContaBancaria' (Seção 3.1.2).
- * Valida a seleção da conta bancária ativa no perfil, atualização na Sessão e notificação visual (RF3.5).
+ * Testes unitários para o Diagrama de Colaboração 'selecionarContaBancaria' (Seção 3.1.2 - DCD Sprint 2).
+ * Valida a seleção da conta bancária ativa via ControladorContaBancaria, atualização na Sessão e notificação Observer (RF3.5).
  */
 public class SelecionarContaBancariaTest {
 
-	private PerfilDeUsuario perfil;
 	private ContaCorrente cc;
 	private Poupanca cp;
 	private CarteiraDeDinheiro cd;
@@ -29,14 +33,22 @@ public class SelecionarContaBancariaTest {
 
 	@BeforeEach
 	public void setUp() {
+		FabricaConexao.setUrlBanco("jdbc:sqlite:sgfp_teste.db");
+		FabricaConexao.inicializarBanco();
+		try (Connection conn = FabricaConexao.getConexao();
+			 Statement stmt = conn.createStatement()) {
+			stmt.execute("DELETE FROM conta");
+		} catch (Exception e) {
+			fail("Falha ao limpar tabela conta: " + e.getMessage());
+		}
+
 		Sessao.getInstancia().desconectar();
-		perfil = new PerfilDeUsuario("Gabriel Ciriaco", "senha123");
 		Sessao.getInstancia().autenticar("Gabriel Ciriaco", "senha123");
 
 		PerfilDeUsuario perfilAtivo = Sessao.getInstancia().getPerfilAtivo();
-		cc = ContaCorrente.criar("Inter Principal", "conta corrente", 2500.0f, new Date(), "Inter", 1, 1001);
-		cp = Poupanca.criar("Reserva Emergencia", "poupanca", 10000.0f, new Date(), "Nubank", 1, 2002);
-		cd = CarteiraDeDinheiro.criar("Carteira Fisica", "carteira de dinheiro", 350.0f, new Date());
+		cc = ContaCorrente.criar("InterPrincipal", "conta corrente", new BigDecimal("2500.00"), new Date(), "Inter", "0001", "1001");
+		cp = Poupanca.criar("ReservaEmergencia", "poupanca", new BigDecimal("10000.00"), new Date(), "Nubank", "0001", "2002");
+		cd = CarteiraDeDinheiro.criar("CarteiraFisica", "carteira de dinheiro", new BigDecimal("350.00"), new Date());
 
 		perfilAtivo.adicionarConta(cc);
 		perfilAtivo.adicionarConta(cp);
@@ -50,51 +62,46 @@ public class SelecionarContaBancariaTest {
 	public void testSelecionarContaBancariaFluxoCompletoTela() {
 		assertNull(Sessao.getInstancia().getContaAtiva(), "Inicialmente nenhuma conta deve estar ativa na sessão.");
 
-		// Usuário aciona a seleção na tela
 		tela.setContaSelecionada(cc);
 		tela.acaoSelecionarContaBancaria();
 
-		// Valida que a Sessão definiu a conta ativa
 		ContaBancaria ativaNaSessao = Sessao.getInstancia().getContaAtiva();
 		assertNotNull(ativaNaSessao, "A conta ativa na sessão não pode ser nula após a seleção.");
-		assertEquals("Inter Principal", ativaNaSessao.getNomeDaContaBancaria());
-		assertEquals(2500.0f, ativaNaSessao.getSaldo());
+		assertEquals("InterPrincipal", ativaNaSessao.getNomeDaContaBancaria());
+		assertEquals(0, new BigDecimal("2500.00").compareTo(ativaNaSessao.getSaldo()));
 
-		// Valida que a mensagem 1.2.1 (atualizarVisualizacao) foi disparada pela Sessão na tela
 		ContaBancaria visualizada = tela.getContaVisualizada();
 		assertNotNull(visualizada, "A tela deve ter sido notificada com a conta ativa atualizada.");
-		assertEquals("Inter Principal", visualizada.getNomeDaContaBancaria());
+		assertEquals("InterPrincipal", visualizada.getNomeDaContaBancaria());
 	}
 
 	@Test
 	@DisplayName("Cenário 2: Seleção polimórfica de diferentes modalidades de conta (Poupança e Carteira de Dinheiro)")
 	public void testSelecionarContaPolimorfica() {
-		// Seleciona Poupança
 		tela.setContaSelecionada(cp);
 		tela.acaoSelecionarContaBancaria();
 
-		assertEquals("Reserva Emergencia", Sessao.getInstancia().getContaAtiva().getNomeDaContaBancaria());
-		assertEquals("Reserva Emergencia", tela.getContaVisualizada().getNomeDaContaBancaria());
+		assertEquals("ReservaEmergencia", Sessao.getInstancia().getContaAtiva().getNomeDaContaBancaria());
+		assertEquals("ReservaEmergencia", tela.getContaVisualizada().getNomeDaContaBancaria());
 		assertInstanceOf(Poupanca.class, Sessao.getInstancia().getContaAtiva());
 
-		// Alterna para Carteira de Dinheiro
 		tela.setContaSelecionada(cd);
 		tela.acaoSelecionarContaBancaria();
 
-		assertEquals("Carteira Fisica", Sessao.getInstancia().getContaAtiva().getNomeDaContaBancaria());
-		assertEquals("Carteira Fisica", tela.getContaVisualizada().getNomeDaContaBancaria());
+		assertEquals("CarteiraFisica", Sessao.getInstancia().getContaAtiva().getNomeDaContaBancaria());
+		assertEquals("CarteiraFisica", tela.getContaVisualizada().getNomeDaContaBancaria());
 		assertInstanceOf(CarteiraDeDinheiro.class, Sessao.getInstancia().getContaAtiva());
 	}
 
 	@Test
-	@DisplayName("Cenário 3: Seleção direta a partir de ContaCorrente garantindo atualização da Sessão e do Observer")
-	public void testSelecionarContaDiretoContaCorrente() {
-		ContaCorrente instanciaCC = new ContaCorrente();
-		instanciaCC.selecionarContaBancaria(cp);
+	@DisplayName("Cenário 3: Seleção via ControladorContaBancaria garantindo atualização da Sessão e do Observer (DCD Sprint 2)")
+	public void testSelecionarContaDiretoControlador() {
+		ControladorContaBancaria ctrl = new ControladorContaBancaria();
+		ctrl.selecionarContaBancaria(cp);
 
 		assertNotNull(Sessao.getInstancia().getContaAtiva());
-		assertEquals("Reserva Emergencia", Sessao.getInstancia().getContaAtiva().getNomeDaContaBancaria());
-		assertEquals("Reserva Emergencia", tela.getContaVisualizada().getNomeDaContaBancaria());
+		assertEquals("ReservaEmergencia", Sessao.getInstancia().getContaAtiva().getNomeDaContaBancaria());
+		assertEquals("ReservaEmergencia", tela.getContaVisualizada().getNomeDaContaBancaria());
 	}
 
 }

@@ -1,0 +1,54 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<?import javafx.geometry.Insets?>
+<?import javafx.scene.control.Button?>
+<?import javafx.scene.control.ComboBox?>
+<?import javafx.scene.control.DatePicker?>
+<?import javafx.scene.control.Label?>
+<?import javafx.scene.control.TextField?>
+<?import javafx.scene.layout.HBox?>
+<?import javafx.scene.layout.VBox?>
+
+<VBox spacing="16.0" stylesheets="@css/theme.css" prefWidth="480.0"
+      xmlns="http://javafx.com/javafx/21" xmlns:fx="http://javafx.com/fxml/1"
+      fx:controller="br.unesp.fct.sgfp.view.TelaEditarTransferenciaInterna">
+    <padding>
+        <Insets bottom="24.0" left="24.0" right="24.0" top="24.0" />
+    </padding>
+
+    <VBox spacing="4.0" styleClass="card-header">
+        <Label text="Editar Transferência Interna" styleClass="title-medium" />
+        <Label text="Ajuste os dados da transferência do mês corrente mantendo a consistência entre origem e destino" styleClass="subtitle" wrapText="true" />
+    </VBox>
+
+    <VBox spacing="12.0">
+        <VBox spacing="6.0">
+            <Label text="Conta de Origem (saída) *" styleClass="text-label" />
+            <ComboBox fx:id="comboContaOrigem" maxWidth="Infinity" />
+        </VBox>
+
+        <VBox spacing="6.0">
+            <Label text="Conta de Destino (entrada) *" styleClass="text-label" />
+            <ComboBox fx:id="comboContaDestino" maxWidth="Infinity" />
+        </VBox>
+
+        <HBox spacing="12.0">
+            <VBox spacing="6.0" HBox.hgrow="ALWAYS">
+                <Label text="Valor (R$) *" styleClass="text-label" />
+                <TextField fx:id="campoValor" promptText="Ex: 300,00" />
+            </VBox>
+
+            <VBox spacing="6.0" HBox.hgrow="ALWAYS">
+                <Label text="Data de Realização *" styleClass="text-label" />
+                <DatePicker fx:id="pickerData" maxWidth="Infinity" />
+            </VBox>
+        </HBox>
+    </VBox>
+
+    <Label fx:id="labelFeedback" wrapText="true" maxWidth="Infinity" />
+
+    <HBox spacing="12.0" alignment="CENTER_RIGHT">
+        <Button text="Cancelar" onAction="#acaoCancelar" styleClass="btn-secondary" />
+        <Button text="Salvar Alterações" onAction="#acaoSalvar" styleClass="btn-primary" />
+    </HBox>
+</VBox>

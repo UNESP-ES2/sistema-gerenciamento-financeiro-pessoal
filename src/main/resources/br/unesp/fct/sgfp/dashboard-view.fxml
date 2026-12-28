@@ -97,14 +97,18 @@
                             <Button text="Acessar contas" onAction="#botaoAcessarContasPublico" styleClass="btn-secondary" />
                         </VBox>
 
-                        <VBox spacing="8.0" styleClass="module-card" HBox.hgrow="ALWAYS" onMouseClicked="#botaoExplorarLancamentos">
-                            <Label text="Lançamentos Financeiros" styleClass="text-label" />
-                            <Label text="Registre receitas, despesas e recorrências para acompanhar compromissos previstos e realizados." styleClass="subtitle" wrapText="true" />
+                        <VBox spacing="8.0" styleClass="module-card" HBox.hgrow="ALWAYS" onMouseClicked="#botaoAcessarLancamentosPublico">
+                            <Label text="Lançamentos e Transferências" styleClass="text-label" />
+                            <Label text="Registre receitas, despesas, transferências internas e acompanhe valores previstos e realizados." styleClass="subtitle" wrapText="true" />
+                            <Region VBox.vgrow="ALWAYS" />
+                            <Button text="Acessar lançamentos" onAction="#botaoAcessarLancamentosPublico" styleClass="btn-secondary" />
                         </VBox>
 
-                        <VBox spacing="8.0" styleClass="module-card" HBox.hgrow="ALWAYS" onMouseClicked="#botaoExplorarTransferencias">
-                            <Label text="Transferências" styleClass="text-label" />
-                            <Label text="Movimente valores entre contas cadastradas mantendo consistência entre origem e destino." styleClass="subtitle" wrapText="true" />
+                        <VBox spacing="8.0" styleClass="module-card" HBox.hgrow="ALWAYS" onMouseClicked="#botaoAcessarRecorrenciasPublico">
+                            <Label text="Recorrências Mensais" styleClass="text-label" />
+                            <Label text="Configure receitas e despesas mensais com geração automática de previsões para cada competência." styleClass="subtitle" wrapText="true" />
+                            <Region VBox.vgrow="ALWAYS" />
+                            <Button text="Acessar recorrências" onAction="#botaoAcessarRecorrenciasPublico" styleClass="btn-secondary" />
                         </VBox>
                     </HBox>
 
@@ -116,7 +120,7 @@
 
                         <VBox spacing="8.0" styleClass="module-card" HBox.hgrow="ALWAYS" onMouseClicked="#botaoExplorarFaturas">
                             <Label text="Faturas e Pagamentos" styleClass="text-label" />
-                            <Label text="Consulte faturas por competência e registre pagamentos totais ou parciais." styleClass="subtitle" wrapText="true" />
+                            <Label text="Consulte faturas por competência e registre pagamentos integrais vinculados à conta." styleClass="subtitle" wrapText="true" />
                         </VBox>
 
                         <VBox spacing="8.0" styleClass="module-card" HBox.hgrow="ALWAYS" onMouseClicked="#botaoExplorarOrcamento">
@@ -132,22 +136,53 @@
                 </VBox>
             </VBox>
 
-            <!-- Painel do Estado Autenticado (RF2.1.2, RF3.2, RF3.5, RN10) -->
-            <VBox fx:id="painelAutenticado" spacing="20.0" VBox.vgrow="ALWAYS">
-                <!-- Cards de Resumo Consolidado (RN10, RF3.5) -->
-                <HBox spacing="16.0">
-                    <!-- Card 1: Saldo Consolidado -->
-                    <VBox spacing="8.0" styleClass="card" HBox.hgrow="ALWAYS">
+            <!-- Painel do Estado Autenticado (RF2.1.2, RF2.4, RF2.6, RF3.2, RF3.5, RN10) -->
+            <VBox fx:id="painelAutenticado" spacing="18.0" VBox.vgrow="ALWAYS">
+                <!-- Barra de Referência Mensal e Navegação entre Módulos (RF2.4, RNF2.4) -->
+                <HBox alignment="CENTER_LEFT" spacing="10.0">
+                    <Label fx:id="labelMesReferencia" text="Referência: Mês Atual" styleClass="badge-current" />
+                    <Region HBox.hgrow="ALWAYS" />
+                    <Button text="Lançamentos Financeiros" onAction="#botaoAbrirLancamentos" styleClass="btn-secondary" />
+                    <Button text="Recorrências Mensais" onAction="#botaoAbrirRecorrencias" styleClass="btn-secondary" />
+                    <Button text="+ Novo Lançamento" onAction="#botaoNovoLancamentoRapido" styleClass="btn-primary" />
+                    <Button text="+ Transferência" onAction="#botaoNovaTransferenciaRapida" styleClass="btn-secondary" />
+                </HBox>
+
+                <!-- Linha 1: Indicadores Mensais Consolidados (RF2.1.2, RF2.6, RN10, RN11) -->
+                <HBox spacing="14.0">
+                    <VBox spacing="6.0" styleClass="card" HBox.hgrow="ALWAYS">
                         <Label text="SALDO TOTAL CONSOLIDADO" style="-fx-font-size: 11px; -fx-font-weight: bold; -fx-text-fill: #6B46C1;" />
-                        <Label fx:id="labelSaldoConsolidado" text="R$ 0,00" styleClass="title-large" style="-fx-font-size: 28px;" />
-                        <Label text="Soma total de todas as contas e carteiras" styleClass="subtitle" />
+                        <Label fx:id="labelSaldoConsolidado" text="R$ 0,00" styleClass="title-large" style="-fx-font-size: 24px;" />
+                        <Label text="Contas correntes, poupanças e carteiras" styleClass="subtitle" />
                     </VBox>
 
-                    <!-- Card 2: Conta Ativa da Sessão (Diagrama selecionarContaBancaria - Seção 3.1.2) -->
+                    <VBox spacing="6.0" styleClass="card" HBox.hgrow="ALWAYS">
+                        <Label text="RECEITAS DO MÊS (REALIZADAS)" style="-fx-font-size: 11px; -fx-font-weight: bold; -fx-text-fill: #6B46C1;" />
+                        <Label fx:id="labelReceitasRealizadas" text="R$ 0,00" styleClass="title-large kpi-positive" style="-fx-font-size: 24px;" />
+                        <Label fx:id="labelReceitasPrevistas" text="Previsto: R$ 0,00" styleClass="subtitle" />
+                    </VBox>
+
+                    <VBox spacing="6.0" styleClass="card" HBox.hgrow="ALWAYS">
+                        <Label text="DESPESAS DO MÊS (REALIZADAS)" style="-fx-font-size: 11px; -fx-font-weight: bold; -fx-text-fill: #6B46C1;" />
+                        <Label fx:id="labelDespesasRealizadas" text="R$ 0,00" styleClass="title-large kpi-negative" style="-fx-font-size: 24px;" />
+                        <Label fx:id="labelDespesasPrevistas" text="Previsto: R$ 0,00" styleClass="subtitle" />
+                    </VBox>
+
+                    <VBox spacing="6.0" styleClass="card" HBox.hgrow="ALWAYS">
+                        <Label text="TRANSFERÊNCIAS NO MÊS" style="-fx-font-size: 11px; -fx-font-weight: bold; -fx-text-fill: #6B46C1;" />
+                        <Label fx:id="labelTransferenciasMes" text="R$ 0,00" styleClass="title-large kpi-neutral" style="-fx-font-size: 24px;" />
+                        <Label fx:id="labelQtdTransferencias" text="0 movimentação(ões) internas" styleClass="subtitle" />
+                    </VBox>
+                </HBox>
+
+                <!-- Linha 2: Conta Ativa da Sessão + Ações Rápidas de Contas -->
+                <HBox spacing="16.0">
                     <VBox spacing="8.0" styleClass="card" HBox.hgrow="ALWAYS">
                         <HBox alignment="CENTER_LEFT" spacing="8.0">
                             <Label text="CONTA ATIVA DA SESSÃO" style="-fx-font-size: 11px; -fx-font-weight: bold; -fx-text-fill: #6B46C1;" />
                             <Label text="SELECIONADA" styleClass="badge-current" />
+                            <Region HBox.hgrow="ALWAYS" />
+                            <Button text="Ver Extrato da Conta" onAction="#botaoVerExtratoContaAtiva" styleClass="btn-secondary" />
                         </HBox>
                         <Label fx:id="labelNomeContaAtiva" text="Nenhuma conta selecionada" styleClass="title-medium" />
                         <HBox spacing="6.0" alignment="CENTER_LEFT">
@@ -156,8 +191,7 @@
                         </HBox>
                     </VBox>
 
-                    <!-- Card 3: Ações Rápidas -->
-                    <VBox spacing="10.0" styleClass="card" alignment="CENTER" minWidth="220.0">
+                    <VBox spacing="10.0" styleClass="card" alignment="CENTER" minWidth="240.0">
                         <Button text="+ Nova Conta Bancária" onAction="#botaoNovaConta" maxWidth="Infinity" styleClass="btn-primary" />
                         <Button text="Selecionar Conta Bancária" onAction="#botaoDefinirComoAtiva" maxWidth="Infinity" styleClass="btn-secondary" />
                     </VBox>
@@ -173,15 +207,16 @@
                         <Region HBox.hgrow="ALWAYS" />
 
                         <!-- Barra de Consulta por Nome (CUE 3.1.3 & Astah consultarContaBancaria) -->
-                        <TextField fx:id="campoBuscaConta" promptText="Consultar conta por nome..." onAction="#botaoBuscarConta" prefWidth="210.0" />
+                        <TextField fx:id="campoBuscaConta" promptText="Consultar conta por nome..." onAction="#botaoBuscarConta" prefWidth="200.0" />
                         <Button text="Buscar" onAction="#botaoBuscarConta" styleClass="btn-secondary" />
                         <Button text="Limpar" onAction="#botaoLimparBusca" styleClass="btn-secondary" />
 
+                        <Button text="Ver Extrato" onAction="#botaoVerExtratoContaSelecionada" styleClass="btn-secondary" />
                         <Button text="Editar Conta" onAction="#botaoEditarConta" styleClass="btn-secondary" />
                         <Button text="Inativar / Reativar" onAction="#botaoInativarReativar" styleClass="btn-secondary" />
                     </HBox>
 
-                    <TableView fx:id="tabelaContas" minHeight="260.0" VBox.vgrow="ALWAYS">
+                    <TableView fx:id="tabelaContas" minHeight="240.0" VBox.vgrow="ALWAYS">
                         <columns>
                             <TableColumn fx:id="colNome" text="Nome da Conta" prefWidth="180.0" />
                             <TableColumn fx:id="colTipo" text="Modalidade" prefWidth="150.0" />

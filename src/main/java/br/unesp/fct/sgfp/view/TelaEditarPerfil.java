@@ -163,7 +163,7 @@ public class TelaEditarPerfil {
 		}
 
 		controlador.setTelaEditarPerfil(this);
-		boolean verificar = controlador.editarPerfil(nomeFinal, senhaFinal);
+		boolean verificar = controlador.editarPerfil(nomeFinal, senhaFinal, senhaAtual);
 
 		if (verificar) {
 			this.mensagem = "Perfil atualizado com sucesso!";

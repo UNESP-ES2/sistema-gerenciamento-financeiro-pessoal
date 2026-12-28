@@ -1,17 +1,23 @@
 package br.unesp.fct.sgfp.model;
 
+import java.math.BigDecimal;
+import java.util.Date;
+
 /**
- * Esqueleto da classe CarteiraDeDinheiro gerado a partir do Astah (DCD).
+ * Classe CarteiraDeDinheiro derivada do Astah (DCD).
+ * DESVIO DCD (Astah Sprint 2): saldo em BigDecimal para cumprir RNF4.1.
  */
 public class CarteiraDeDinheiro extends ContaBancaria {
 
 	public CarteiraDeDinheiro() {
 	}
 
-	public CarteiraDeDinheiro(String nomeDaContaBancaria, String tipo, Float saldo, java.util.Date dataDeReferencia) {
+	public CarteiraDeDinheiro(String nomeDaContaBancaria, String tipo, BigDecimal saldo, Date dataDeReferencia) {
+		BigDecimal valorNormalizado = ContaBancaria.normalizarValorMonetario(saldo);
 		setNomeDaContaBancaria(nomeDaContaBancaria);
 		setTipo(tipo);
-		setSaldo(saldo);
+		setSaldo(valorNormalizado);
+		setSaldoInicial(valorNormalizado);
 		setDataDeReferencia(dataDeReferencia);
 		setStatus("ativo");
 	}
@@ -19,7 +25,7 @@ public class CarteiraDeDinheiro extends ContaBancaria {
 	/**
 	 * Fábrica polimórfica para criação e inicialização de Carteira de Dinheiro (RF3.1, RN02).
 	 */
-	public static CarteiraDeDinheiro criar(String nomeDaContaBancaria, String tipo, Float saldo, java.util.Date dataDeReferencia) {
+	public static CarteiraDeDinheiro criar(String nomeDaContaBancaria, String tipo, BigDecimal saldo, Date dataDeReferencia) {
 		return new CarteiraDeDinheiro(nomeDaContaBancaria, tipo, saldo, dataDeReferencia);
 	}
 

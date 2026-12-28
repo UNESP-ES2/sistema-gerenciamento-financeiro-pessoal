@@ -1,36 +1,44 @@
 package br.unesp.fct.sgfp.model;
 
+import java.math.BigDecimal;
+import java.util.Date;
+
 /**
- * Esqueleto da classe Poupanca gerado a partir do Astah (DCD).
+ * Classe Poupanca derivada do Astah (DCD).
+ * DESVIO DCD (Astah Sprint 2):
+ * - numeroDaAgencia e numeroDaConta em String para cumprir RF3.1.2/RN03 (preservar zeros à esquerda e até 12 dígitos).
+ * - saldo em BigDecimal para cumprir RNF4.1.
  */
 public class Poupanca extends ContaBancaria {
 
 	private String nomeDoBanco;
 
-	private int numeroDaAgencia;
+	private String numeroDaAgencia;
 
-	private int numeroDaConta;
+	private String numeroDaConta;
 
 	public Poupanca() {
 	}
 
-	public Poupanca(String nomeDaContaBancaria, String tipo, Float saldo, java.util.Date dataDeReferencia,
-			String nomeDoBanco, int numeroDaAgencia, int numeroDaConta) {
+	public Poupanca(String nomeDaContaBancaria, String tipo, BigDecimal saldo, Date dataDeReferencia,
+			String nomeDoBanco, String numeroDaAgencia, String numeroDaConta) {
+		BigDecimal valorNormalizado = ContaBancaria.normalizarValorMonetario(saldo);
 		setNomeDaContaBancaria(nomeDaContaBancaria);
 		setTipo(tipo);
-		setSaldo(saldo);
+		setSaldo(valorNormalizado);
+		setSaldoInicial(valorNormalizado);
 		setDataDeReferencia(dataDeReferencia);
 		setStatus("ativo");
-		this.nomeDoBanco = nomeDoBanco;
-		this.numeroDaAgencia = numeroDaAgencia;
-		this.numeroDaConta = numeroDaConta;
+		this.nomeDoBanco = nomeDoBanco != null ? nomeDoBanco.trim() : null;
+		this.numeroDaAgencia = numeroDaAgencia != null ? numeroDaAgencia.trim() : null;
+		this.numeroDaConta = numeroDaConta != null ? numeroDaConta.trim() : null;
 	}
 
 	/**
 	 * Fábrica polimórfica para criação e inicialização de Poupança (RF3.1).
 	 */
-	public static Poupanca criar(String nomeDaContaBancaria, String tipo, Float saldo, java.util.Date dataDeReferencia,
-			String nomeDoBanco, int numeroDaAgencia, int numeroDaConta) {
+	public static Poupanca criar(String nomeDaContaBancaria, String tipo, BigDecimal saldo, Date dataDeReferencia,
+			String nomeDoBanco, String numeroDaAgencia, String numeroDaConta) {
 		return new Poupanca(nomeDaContaBancaria, tipo, saldo, dataDeReferencia, nomeDoBanco, numeroDaAgencia, numeroDaConta);
 	}
 
@@ -43,23 +51,23 @@ public class Poupanca extends ContaBancaria {
 	}
 
 	public void setNomeDoBanco(String nomeDoBanco) {
-		this.nomeDoBanco = nomeDoBanco;
+		this.nomeDoBanco = nomeDoBanco != null ? nomeDoBanco.trim() : null;
 	}
 
-	public int getNumeroDaAgencia() {
+	public String getNumeroDaAgencia() {
 		return numeroDaAgencia;
 	}
 
-	public void setNumeroDaAgencia(int numeroDaAgencia) {
-		this.numeroDaAgencia = numeroDaAgencia;
+	public void setNumeroDaAgencia(String numeroDaAgencia) {
+		this.numeroDaAgencia = numeroDaAgencia != null ? numeroDaAgencia.trim() : null;
 	}
 
-	public int getNumeroDaConta() {
+	public String getNumeroDaConta() {
 		return numeroDaConta;
 	}
 
-	public void setNumeroDaConta(int numeroDaConta) {
-		this.numeroDaConta = numeroDaConta;
+	public void setNumeroDaConta(String numeroDaConta) {
+		this.numeroDaConta = numeroDaConta != null ? numeroDaConta.trim() : null;
 	}
 
 }

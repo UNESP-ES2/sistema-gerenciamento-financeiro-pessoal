@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<?import javafx.geometry.Insets?>
+<?import javafx.scene.control.Button?>
+<?import javafx.scene.control.Label?>
+<?import javafx.scene.layout.HBox?>
+<?import javafx.scene.layout.VBox?>
+
+<VBox fx:id="rootEscolher" spacing="16.0" stylesheets="@css/theme.css" prefWidth="460.0"
+      xmlns="http://javafx.com/javafx/21" xmlns:fx="http://javafx.com/fxml/1"
+      fx:controller="br.unesp.fct.sgfp.view.TelaRegistrarLancamentoFinanceiro">
+    <padding>
+        <Insets bottom="24.0" left="24.0" right="24.0" top="24.0" />
+    </padding>
+
+    <VBox spacing="4.0" styleClass="card-header">
+        <Label text="Novo Lançamento Financeiro" styleClass="title-medium" />
+        <Label text="Escolha o tipo de movimentação que deseja registrar" styleClass="subtitle" wrapText="true" />
+    </VBox>
+
+    <VBox spacing="12.0">
+        <VBox spacing="6.0" styleClass="module-card" onMouseClicked="#acaoEscolherRegistro">
+            <Label text="Receita ou Despesa em Conta Bancária" styleClass="text-label" />
+            <Label text="Registre entradas ou saídas realizadas ou previstas vinculadas a uma conta ativa." styleClass="subtitle" wrapText="true" />
+            <Button text="Registrar Receita / Despesa" onAction="#acaoEscolherRegistro" maxWidth="Infinity" styleClass="btn-primary" />
+        </VBox>
+
+        <VBox spacing="6.0" styleClass="module-card" onMouseClicked="#acaoEscolherTransferencia">
+            <Label text="Transferência Interna entre Contas" styleClass="text-label" />
+            <Label text="Movimente valores entre duas contas ativas e distintas com atualização simultânea dos saldos." styleClass="subtitle" wrapText="true" />
+            <Button text="Registrar Transferência Interna" onAction="#acaoEscolherTransferencia" maxWidth="Infinity" styleClass="btn-secondary" />
+        </VBox>
+
+        <Label fx:id="labelInfoCartao"
+               text="Compras no cartão de crédito estarão disponíveis quando o módulo de Cartões estiver habilitado para cadastro de cartões."
+               styleClass="banner-info" wrapText="true" maxWidth="Infinity" />
+    </VBox>
+
+    <HBox alignment="CENTER_RIGHT">
+        <Button text="Cancelar" onAction="#acaoCancelar" styleClass="btn-secondary" />
+    </HBox>
+</VBox>

@@ -1,5 +1,6 @@
 package br.unesp.fct.sgfp.view;
 
+import br.unesp.fct.sgfp.model.ContaBancaria;
 import br.unesp.fct.sgfp.model.RepositorioDeCredenciais;
 import br.unesp.fct.sgfp.model.Sessao;
 import javafx.application.Platform;
@@ -71,6 +72,39 @@ public class NavegadorCenas {
 				Platform.runLater(pendente);
 			}
 		}
+	}
+
+	public static void irParaLancamentos() {
+		trocarCena("/br/unesp/fct/sgfp/lancamentos-view.fxml", "SGFP - Lançamentos Financeiros", 1100, 740);
+	}
+
+	/**
+	 * Abre a tela de lançamentos já filtrada na conta bancária escolhida (RF2.2, RF2.3, RF4.33).
+	 */
+	public static void irParaLancamentosDaConta(ContaBancaria conta) {
+		if (palcoPrincipal == null) {
+			return;
+		}
+		try {
+			FXMLLoader loader = new FXMLLoader(NavegadorCenas.class.getResource("/br/unesp/fct/sgfp/lancamentos-view.fxml"));
+			Parent raiz = loader.load();
+			TelaLancamentosFinanceiros controller = loader.getController();
+			if (controller != null && conta != null) {
+				controller.preSelecionarConta(conta);
+			}
+			Scene novaCena = new Scene(raiz, 1100, 740);
+			palcoPrincipal.setTitle("SGFP - Lançamentos Financeiros");
+			palcoPrincipal.setScene(novaCena);
+			palcoPrincipal.centerOnScreen();
+			palcoPrincipal.show();
+		} catch (Exception e) {
+			System.err.println("Erro ao carregar lançamentos da conta: " + e.getMessage());
+			e.printStackTrace();
+		}
+	}
+
+	public static void irParaRecorrencias() {
+		trocarCena("/br/unesp/fct/sgfp/recorrencias-view.fxml", "SGFP - Recorrências Mensais", 1060, 720);
 	}
 
 	private static void trocarCena(String caminhoFxml, String titulo, double largura, double altura) {

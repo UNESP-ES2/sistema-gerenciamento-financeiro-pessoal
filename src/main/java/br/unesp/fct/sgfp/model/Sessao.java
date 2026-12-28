@@ -28,11 +28,12 @@ public class Sessao {
 	}
 
 	/**
-	 * Estabelece a sessão como autenticada e associa o perfil ativo (RF1.3.4).
+	 * Estabelece a sessão como autenticada, associa o perfil ativo e recarrega as contas persistidas (RF1.3.4, RNF3.1).
 	 */
 	public void autenticar(String nome, String senha) {
 		this.isAutenticado = true;
 		this.perfilAtivo = new PerfilDeUsuario(nome, senha);
+		this.perfilAtivo.carregarContasDoBanco();
 	}
 
 	/**
