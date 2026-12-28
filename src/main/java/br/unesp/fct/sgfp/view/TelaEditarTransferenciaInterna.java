@@ -124,6 +124,10 @@ public class TelaEditarTransferenciaInterna {
 
 	@FXML
 	public void acaoSalvar() {
+		if (!Sessao.getInstancia().isAutenticado()) {
+			exibirMensagemErro("É necessário estar autenticado para editar transferências.");
+			return;
+		}
 		limparDestaquesErro();
 		boolean faltando = false;
 

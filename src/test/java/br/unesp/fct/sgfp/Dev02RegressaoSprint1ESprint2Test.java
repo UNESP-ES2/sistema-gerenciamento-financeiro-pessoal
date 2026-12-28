@@ -281,4 +281,76 @@ public class Dev02RegressaoSprint1ESprint2Test {
         RecorrenciaMensal persistida = repoRec.buscarPorId(rec.getIdentificador(), Arrays.asList(contaAlfa, contaBeta));
         assertEquals("ativa", persistida.getStatus(), "Status no SQLite deve ter sofrido rollback para 'ativa'");
     }
+
+    @Test
+    @DisplayName("PR2 #1: Buscar conta inexistente deve notificar mensagem de erro nas telas de consulta e edição")
+    void testNotificarErroQuandoContaNaoEncontrada() {
+        br.unesp.fct.sgfp.view.TelaConsultaContaBancaria telaConsulta =
+                new br.unesp.fct.sgfp.view.TelaConsultaContaBancaria(controladorConta);
+        controladorConta.consultarContaBancaria("ContaInexistente");
+        assertNull(telaConsulta.getContaExibida());
+        assertEquals("Conta bancária não encontrada.", telaConsulta.getMensagemErro());
+
+        br.unesp.fct.sgfp.view.TelaEditarContaBancaria telaEdicao =
+                new br.unesp.fct.sgfp.view.TelaEditarContaBancaria(controladorConta);
+        controladorConta.obterConta("ContaInexistente");
+        assertEquals("Conta bancária não encontrada.", telaEdicao.getMensagemErro());
+    }
+
+    @Test
+    @DisplayName("PR2 #2 (RF4.5 / RF4.15): Editar e excluir lançamentos de meses futuros devem ser bloqueados")
+    void testBloquearEdicaoEExclusaoDeLancamentoDeMesFuturo() {
+        LocalDate dataFutura = LocalDate.now().plusMonths(1).withDayOfMonth(10);
+        Registro prevFutura = controladorLanc.registrarLancamentoFinanceiro(
+                new BigDecimal("180.00"), "despesa", "previsto",
+                dataFutura, YearMonth.from(dataFutura), null, "Despesa futura", contaAlfa);
+        assertNotNull(prevFutura);
+
+        br.unesp.fct.sgfp.view.TelaEditarRegistro telaEdit =
+                new br.unesp.fct.sgfp.view.TelaEditarRegistro(controladorLanc);
+        controladorLanc.setTelaEditarRegistro(telaEdit);
+
+        assertFalse(controladorLanc.editarRegistroFinanceiro(
+                prevFutura.getIdentificador(), new BigDecimal("200.00"), "despesa", "previsto",
+                dataFutura, YearMonth.from(dataFutura), null, "Editada", contaAlfa),
+                "Edição de mês futuro deve ser bloqueada");
+        assertNotNull(telaEdit.getMensagemErro());
+
+        assertFalse(controladorLanc.excluirLancamentoFinanceiro(prevFutura.getIdentificador()),
+                "Exclusão de mês futuro deve ser bloqueada");
+        assertNotNull(repoLanc.buscarPorId(prevFutura.getIdentificador(), Arrays.asList(contaAlfa, contaBeta)));
+    }
+
+    @Test
+    @DisplayName("PR2 #3 (RF4.13 / RF4.25): Editar previsão vinculada a recorrência deve exigir uso da tela de Recorrências Mensais")
+    void testBloquearEdicaoDiretaDePrevisaoDeRecorrencia() {
+        RecorrenciaMensal rec = controladorRec.cadastrarRecorrencia(
+                "despesa", new BigDecimal("150.00"), contaAlfa,
+                LocalDate.now(), LocalDate.now().getDayOfMonth(), "Plano Saude");
+        assertNotNull(rec);
+
+        Registro prevRec = repoLanc.buscarOcorrenciaRecorrenciaNoMes(
+                rec.getIdentificador(), YearMonth.now(), Arrays.asList(contaAlfa, contaBeta));
+        assertNotNull(prevRec);
+
+        br.unesp.fct.sgfp.view.TelaEditarRegistro telaEdit =
+                new br.unesp.fct.sgfp.view.TelaEditarRegistro(controladorLanc);
+        controladorLanc.setTelaEditarRegistro(telaEdit);
+
+        boolean editou = controladorLanc.editarRegistroFinanceiro(
+                prevRec.getIdentificador(), new BigDecimal("199.00"), "despesa", "previsto",
+                LocalDate.now(), YearMonth.now(), null, "Alterado direto", contaAlfa);
+        assertFalse(editou, "Previsão de recorrência deve ser editada pela tela de Recorrências Mensais");
+        assertNotNull(telaEdit.getMensagemErro());
+    }
+
+    @Test
+    @DisplayName("PR2 #4 (RNF1.1): Modal de registro deve bloquear ação sem sessão autenticada")
+    void testBloquearAcaoModalSemSessaoAutenticada() {
+        Sessao.getInstancia().desconectar();
+        br.unesp.fct.sgfp.view.TelaRegistrarLancamentoFinanceiroComum modal =
+                new br.unesp.fct.sgfp.view.TelaRegistrarLancamentoFinanceiroComum(controladorLanc);
+        modal.acaoSalvar();
+        assertEquals("É necessário estar autenticado para registrar lançamentos.", modal.getMensagemErro());
+    }
 }

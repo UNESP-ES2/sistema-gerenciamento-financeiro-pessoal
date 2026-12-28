@@ -107,6 +107,10 @@ public class TelaRegistrarTransferenciaInterna {
 
 	@FXML
 	public void acaoSalvar() {
+		if (!Sessao.getInstancia().isAutenticado()) {
+			exibirMensagemErro("É necessário estar autenticado para registrar transferências.");
+			return;
+		}
 		limparDestaquesErro();
 		boolean faltando = false;
 

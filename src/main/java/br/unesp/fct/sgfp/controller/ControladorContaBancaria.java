@@ -206,6 +206,9 @@ public class ControladorContaBancaria {
 			ContaBancaria conta = perfilAtual.buscarContaBancaria(nomeDaContaBancaria, identificador);
 
 			if (telaConsultaContaBancaria != null) {
+				if (conta == null) {
+					telaConsultaContaBancaria.exibirMensagemErro("Conta bancária não encontrada.");
+				}
 				telaConsultaContaBancaria.exibirContaBancaria(conta);
 			}
 		}
@@ -225,6 +228,9 @@ public class ControladorContaBancaria {
 			ContaBancaria conta = perfilAtual.buscarContaBancaria(nomeDaContaBancaria, identificador);
 
 			if (telaEditarContaBancaria != null) {
+				if (conta == null) {
+					telaEditarContaBancaria.exibirMensagemErro("Conta bancária não encontrada.");
+				}
 				telaEditarContaBancaria.exibirContaBancaria(conta);
 			}
 		}
@@ -253,7 +259,13 @@ public class ControladorContaBancaria {
 		PerfilDeUsuario perfilAtual = getPerfilAtual();
 		if (perfilAtual != null) {
 			ContaBancaria existente = perfilAtual.buscarContaBancaria(nomeDaContaBancaria, identificador);
-			if (existente != null && !validarRegrasDeAlteracao(existente, tipo, saldo, dataDeReferencia)) {
+			if (existente == null) {
+				if (telaEditarContaBancaria != null) {
+					telaEditarContaBancaria.exibirMensagemErro("Conta bancária não encontrada.");
+				}
+				return;
+			}
+			if (!validarRegrasDeAlteracao(existente, tipo, saldo, dataDeReferencia)) {
 				return;
 			}
 			perfilAtual.atualizarContaBancariaPorIdentificador(identificador, nomeDaContaBancaria, tipo, saldo, dataDeReferencia, nomeDoBanco, numeroDaAgencia, numeroDaConta);
@@ -285,7 +297,13 @@ public class ControladorContaBancaria {
 		PerfilDeUsuario perfilAtual = getPerfilAtual();
 		if (perfilAtual != null) {
 			ContaBancaria existente = perfilAtual.buscarContaBancaria(nomeDaContaBancaria, identificador);
-			if (existente != null && !validarRegrasDeAlteracao(existente, tipo, saldo, dataDeReferencia)) {
+			if (existente == null) {
+				if (telaEditarContaBancaria != null) {
+					telaEditarContaBancaria.exibirMensagemErro("Conta bancária não encontrada.");
+				}
+				return;
+			}
+			if (!validarRegrasDeAlteracao(existente, tipo, saldo, dataDeReferencia)) {
 				return;
 			}
 			perfilAtual.atualizarContaBancariaPorIdentificador(identificador, nomeDaContaBancaria, tipo, saldo, dataDeReferencia);

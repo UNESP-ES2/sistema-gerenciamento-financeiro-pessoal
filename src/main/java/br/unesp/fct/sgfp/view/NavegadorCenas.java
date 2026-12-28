@@ -75,6 +75,10 @@ public class NavegadorCenas {
 	}
 
 	public static void irParaLancamentos() {
+		if (!Sessao.getInstancia().isAutenticado()) {
+			irParaAcessoProtegido(NavegadorCenas::irParaLancamentos);
+			return;
+		}
 		trocarCena("/br/unesp/fct/sgfp/lancamentos-view.fxml", "SGFP - Lançamentos Financeiros", 1100, 740);
 	}
 
@@ -83,6 +87,10 @@ public class NavegadorCenas {
 	 */
 	public static void irParaLancamentosDaConta(ContaBancaria conta) {
 		if (palcoPrincipal == null) {
+			return;
+		}
+		if (!Sessao.getInstancia().isAutenticado()) {
+			irParaAcessoProtegido(() -> irParaLancamentosDaConta(conta));
 			return;
 		}
 		try {
@@ -104,6 +112,10 @@ public class NavegadorCenas {
 	}
 
 	public static void irParaRecorrencias() {
+		if (!Sessao.getInstancia().isAutenticado()) {
+			irParaAcessoProtegido(NavegadorCenas::irParaRecorrencias);
+			return;
+		}
 		trocarCena("/br/unesp/fct/sgfp/recorrencias-view.fxml", "SGFP - Recorrências Mensais", 1060, 720);
 	}
 

@@ -318,12 +318,16 @@ public class ControladorLancamentoFinanceiro {
 			notificarErroEdicaoRegistro("Lançamento financeiro não encontrado.");
 			return false;
 		}
-		if (LancamentoFinanceiro.ehMesAnterior(existente.getCompetencia())) {
-			notificarErroEdicaoRegistro("Não é permitido editar lançamentos de meses anteriores ao mês corrente.");
+		if (!LancamentoFinanceiro.ehMesCorrente(existente.getCompetencia())) {
+			notificarErroEdicaoRegistro("Somente lançamentos do mês corrente podem ser editados.");
 			return false;
 		}
 		if ("cancelado".equalsIgnoreCase(existente.getSituacao())) {
 			notificarErroEdicaoRegistro("Lançamentos cancelados não podem ser editados.");
+			return false;
+		}
+		if (existente.getIdRecorrencia() != null && "previsto".equalsIgnoreCase(existente.getSituacao())) {
+			notificarErroEdicaoRegistro("Previsões originadas de recorrência mensal devem ser editadas na tela de Recorrências Mensais.");
 			return false;
 		}
 
@@ -392,8 +396,8 @@ public class ControladorLancamentoFinanceiro {
 			notificarErroEdicaoTransferencia("Transferência interna não encontrada.");
 			return false;
 		}
-		if (LancamentoFinanceiro.ehMesAnterior(existente.getCompetencia())) {
-			notificarErroEdicaoTransferencia("Transferências internas de meses anteriores não podem ser alteradas.");
+		if (!LancamentoFinanceiro.ehMesCorrente(existente.getCompetencia())) {
+			notificarErroEdicaoTransferencia("Somente transferências internas do mês corrente podem ser alteradas.");
 			return false;
 		}
 
@@ -483,8 +487,8 @@ public class ControladorLancamentoFinanceiro {
 			notificarErroTelaPrincipal("Compras em cartão possuem fluxo próprio de cancelamento integral.");
 			return false;
 		}
-		if (LancamentoFinanceiro.ehMesAnterior(encontrado.getCompetencia())) {
-			notificarErroTelaPrincipal("Não é permitido excluir lançamentos de meses anteriores.");
+		if (!LancamentoFinanceiro.ehMesCorrente(encontrado.getCompetencia())) {
+			notificarErroTelaPrincipal("Somente lançamentos do mês corrente podem ser excluídos.");
 			return false;
 		}
 		if ("cancelado".equalsIgnoreCase(encontrado.getSituacao())) {

@@ -132,6 +132,10 @@ public class TelaRegistrarLancamentoFinanceiroComum {
 
 	@FXML
 	public void acaoSalvar() {
+		if (!Sessao.getInstancia().isAutenticado()) {
+			exibirMensagemErro("É necessário estar autenticado para registrar lançamentos.");
+			return;
+		}
 		limparDestaquesErro();
 		boolean faltando = false;
 

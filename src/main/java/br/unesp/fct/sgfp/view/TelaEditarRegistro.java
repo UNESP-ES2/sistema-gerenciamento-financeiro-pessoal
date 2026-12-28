@@ -145,6 +145,10 @@ public class TelaEditarRegistro {
 
 	@FXML
 	public void acaoSalvar() {
+		if (!Sessao.getInstancia().isAutenticado()) {
+			exibirMensagemErro("É necessário estar autenticado para editar lançamentos.");
+			return;
+		}
 		limparDestaquesErro();
 		boolean faltando = false;
 

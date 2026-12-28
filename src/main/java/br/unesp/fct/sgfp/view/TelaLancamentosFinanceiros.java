@@ -121,6 +121,12 @@ public class TelaLancamentosFinanceiros {
 		if (tabelaLancamentos == null) {
 			return;
 		}
+		if (!Sessao.getInstancia().isAutenticado()) {
+			if (NavegadorCenas.getPalcoPrincipal() != null) {
+				NavegadorCenas.irParaAcessoProtegido(NavegadorCenas::irParaLancamentos);
+			}
+			return;
+		}
 		if (controlador == null) {
 			controlador = new ControladorLancamentoFinanceiro();
 			controlador.setTelaLancamentosFinanceiros(this);
@@ -415,12 +421,17 @@ public class TelaLancamentosFinanceiros {
 			exibirBanner("Selecione um lançamento na tabela para editar.", "banner-warning");
 			return;
 		}
-		if (LancamentoFinanceiro.ehMesAnterior(selecionado.getCompetencia())) {
-			exibirBanner("Lançamentos de meses anteriores permanecem somente para consulta e não podem ser editados.", "banner-warning");
+		if (!LancamentoFinanceiro.ehMesCorrente(selecionado.getCompetencia())) {
+			exibirBanner("Somente lançamentos do mês corrente podem ser editados.", "banner-warning");
 			return;
 		}
 		if ("cancelado".equalsIgnoreCase(selecionado.getSituacao())) {
 			exibirBanner("Lançamentos cancelados não podem ser editados.", "banner-warning");
+			return;
+		}
+		if (selecionado instanceof Registro regRec && regRec.getIdRecorrencia() != null
+				&& "previsto".equalsIgnoreCase(regRec.getSituacao())) {
+			exibirBanner("Previsões originadas de recorrência mensal devem ser editadas na tela de Recorrências Mensais.", "banner-warning");
 			return;
 		}
 
@@ -506,8 +517,8 @@ public class TelaLancamentosFinanceiros {
 			exibirBanner("Compras em cartão possuem fluxo próprio de cancelamento integral.", "banner-warning");
 			return;
 		}
-		if (LancamentoFinanceiro.ehMesAnterior(selecionado.getCompetencia())) {
-			exibirBanner("Não é permitido excluir lançamentos de meses anteriores.", "banner-warning");
+		if (!LancamentoFinanceiro.ehMesCorrente(selecionado.getCompetencia())) {
+			exibirBanner("Somente lançamentos do mês corrente podem ser excluídos.", "banner-warning");
 			return;
 		}
 		if ("cancelado".equalsIgnoreCase(selecionado.getSituacao())) {
