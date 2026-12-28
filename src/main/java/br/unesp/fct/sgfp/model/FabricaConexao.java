@@ -46,7 +46,9 @@ public class FabricaConexao {
             CREATE TABLE IF NOT EXISTS perfil (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
                 nome TEXT NOT NULL UNIQUE,
-                senha TEXT NOT NULL
+                senha TEXT NOT NULL,
+                pergunta_seguranca TEXT,
+                resposta_seguranca TEXT
             );
         """;
 
@@ -73,6 +75,7 @@ public class FabricaConexao {
         try (Connection conn = getConexao();
              Statement stmt = conn.createStatement()) {
             stmt.execute(ddlPerfil);
+            migrarTabelaPerfilSeNecessario(conn);
             stmt.execute(ddlConta);
             migrarTabelaContaSeNecessario(conn, ddlConta);
             stmt.execute("""
@@ -112,7 +115,31 @@ public class FabricaConexao {
                 );
             """);
         } catch (SQLException e) {
-            throw new RuntimeException("Erro ao inicializar o banco de dados SQLite: " + e.getMessage(), e);
+            throw new IllegalStateException("Erro ao inicializar o banco de dados SQLite: " + e.getMessage(), e);
+        }
+    }
+
+    private static void migrarTabelaPerfilSeNecessario(Connection conn) throws SQLException {
+        boolean temPergunta = false;
+        boolean temResposta = false;
+        try (Statement infoStmt = conn.createStatement();
+             ResultSet rs = infoStmt.executeQuery("PRAGMA table_info(perfil)")) {
+            while (rs.next()) {
+                String col = rs.getString("name");
+                if ("pergunta_seguranca".equalsIgnoreCase(col)) {
+                    temPergunta = true;
+                } else if ("resposta_seguranca".equalsIgnoreCase(col)) {
+                    temResposta = true;
+                }
+            }
+        }
+        try (Statement alterStmt = conn.createStatement()) {
+            if (!temPergunta) {
+                alterStmt.execute("ALTER TABLE perfil ADD COLUMN pergunta_seguranca TEXT");
+            }
+            if (!temResposta) {
+                alterStmt.execute("ALTER TABLE perfil ADD COLUMN resposta_seguranca TEXT");
+            }
         }
     }
 
@@ -154,10 +181,13 @@ public class FabricaConexao {
             stmt.execute("ALTER TABLE conta RENAME TO conta_legacy");
             stmt.execute(ddlConta);
 
-            String exprSaldoInicial = temSaldoInicial ? "CAST(saldo_inicial AS TEXT)" : "CAST(saldo AS TEXT)";
-            stmt.execute("INSERT INTO conta (id, perfil_id, nome, tipo, saldo, saldo_inicial, data_referencia, status, banco, agencia, numero_conta) "
-                    + "SELECT id, perfil_id, nome, tipo, CAST(saldo AS TEXT), " + exprSaldoInicial
-                    + ", data_referencia, status, banco, agencia, numero_conta FROM conta_legacy");
+            if (temSaldoInicial) {
+                stmt.execute("INSERT INTO conta (id, perfil_id, nome, tipo, saldo, saldo_inicial, data_referencia, status, banco, agencia, numero_conta) "
+                        + "SELECT id, perfil_id, nome, tipo, CAST(saldo AS TEXT), CAST(saldo_inicial AS TEXT), data_referencia, status, banco, agencia, numero_conta FROM conta_legacy");
+            } else {
+                stmt.execute("INSERT INTO conta (id, perfil_id, nome, tipo, saldo, saldo_inicial, data_referencia, status, banco, agencia, numero_conta) "
+                        + "SELECT id, perfil_id, nome, tipo, CAST(saldo AS TEXT), CAST(saldo AS TEXT), data_referencia, status, banco, agencia, numero_conta FROM conta_legacy");
+            }
             stmt.execute("DROP TABLE conta_legacy");
             conn.commit();
         } catch (SQLException e) {

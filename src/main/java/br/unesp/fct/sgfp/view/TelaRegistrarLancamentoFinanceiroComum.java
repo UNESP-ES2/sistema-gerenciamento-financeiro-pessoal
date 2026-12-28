@@ -132,6 +132,10 @@ public class TelaRegistrarLancamentoFinanceiroComum {
 
 	@FXML
 	public void acaoSalvar() {
+		if (!Sessao.getInstancia().isAutenticado()) {
+			exibirMensagemErro("É necessário estar autenticado para registrar lançamentos.");
+			return;
+		}
 		limparDestaquesErro();
 		boolean faltando = false;
 
@@ -184,6 +188,13 @@ public class TelaRegistrarLancamentoFinanceiroComum {
 		String descricao = campoDescricao != null && campoDescricao.getText() != null && !campoDescricao.getText().trim().isEmpty()
 				? campoDescricao.getText().trim()
 				: null;
+
+		String erroDominio = controlador.obterErroValidacaoRegistro(
+				valor, natureza, situacao, data, YearMonth.from(data), descricao, conta);
+		if (erroDominio != null) {
+			exibirMensagemErro(erroDominio);
+			return;
+		}
 
 		if (!solicitarConfirmacao("Confirmar Registro",
 				"Deseja registrar esta " + natureza + " (" + situacao + ") de "

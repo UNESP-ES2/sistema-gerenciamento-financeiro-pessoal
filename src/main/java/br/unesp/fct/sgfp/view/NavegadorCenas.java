@@ -75,6 +75,10 @@ public class NavegadorCenas {
 	}
 
 	public static void irParaLancamentos() {
+		if (!Sessao.getInstancia().isAutenticado()) {
+			irParaAcessoProtegido(NavegadorCenas::irParaLancamentos);
+			return;
+		}
 		trocarCena("/br/unesp/fct/sgfp/lancamentos-view.fxml", "SGFP - Lançamentos Financeiros", 1100, 740);
 	}
 
@@ -83,6 +87,10 @@ public class NavegadorCenas {
 	 */
 	public static void irParaLancamentosDaConta(ContaBancaria conta) {
 		if (palcoPrincipal == null) {
+			return;
+		}
+		if (!Sessao.getInstancia().isAutenticado()) {
+			irParaAcessoProtegido(() -> irParaLancamentosDaConta(conta));
 			return;
 		}
 		try {
@@ -98,12 +106,16 @@ public class NavegadorCenas {
 			palcoPrincipal.centerOnScreen();
 			palcoPrincipal.show();
 		} catch (Exception e) {
-			System.err.println("Erro ao carregar lançamentos da conta: " + e.getMessage());
-			e.printStackTrace();
+			System.getLogger(NavegadorCenas.class.getName())
+					.log(System.Logger.Level.ERROR, "Erro ao carregar lançamentos da conta", e);
 		}
 	}
 
 	public static void irParaRecorrencias() {
+		if (!Sessao.getInstancia().isAutenticado()) {
+			irParaAcessoProtegido(NavegadorCenas::irParaRecorrencias);
+			return;
+		}
 		trocarCena("/br/unesp/fct/sgfp/recorrencias-view.fxml", "SGFP - Recorrências Mensais", 1060, 720);
 	}
 
@@ -122,8 +134,8 @@ public class NavegadorCenas {
 			palcoPrincipal.centerOnScreen();
 			palcoPrincipal.show();
 		} catch (Exception e) {
-			System.err.println("Erro ao carregar FXML [" + caminhoFxml + "]: " + e.getMessage());
-			e.printStackTrace();
+			System.getLogger(NavegadorCenas.class.getName())
+					.log(System.Logger.Level.ERROR, "Erro ao carregar FXML [" + caminhoFxml + "]", e);
 		}
 	}
 

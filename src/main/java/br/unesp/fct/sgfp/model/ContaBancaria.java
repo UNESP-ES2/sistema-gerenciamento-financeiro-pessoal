@@ -239,6 +239,10 @@ public abstract class ContaBancaria {
 		return status;
 	}
 
+	public boolean isAtiva() {
+		return status != null && ("ativa".equalsIgnoreCase(status.trim()) || "ativo".equalsIgnoreCase(status.trim()));
+	}
+
 	public boolean possuiMovimentacoes() {
 		return possuiMovimentacoes;
 	}

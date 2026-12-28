@@ -111,6 +111,12 @@ public class TelaRecorrenciasMensais {
 		if (tabelaRecorrencias == null) {
 			return;
 		}
+		if (!Sessao.getInstancia().isAutenticado()) {
+			if (NavegadorCenas.getPalcoPrincipal() != null) {
+				NavegadorCenas.irParaAcessoProtegido(NavegadorCenas::irParaRecorrencias);
+			}
+			return;
+		}
 		if (controlador == null) {
 			controlador = new ControladorRecorrenciaMensal();
 			controlador.setTelaRecorrenciasMensais(this);

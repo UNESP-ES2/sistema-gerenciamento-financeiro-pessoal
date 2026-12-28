@@ -314,7 +314,7 @@ public class RepositorioDeLancamentos {
 				return rs.next() && rs.getInt(1) > 0;
 			}
 		} catch (SQLException e) {
-			return false;
+			throw new IllegalStateException("Erro ao verificar movimentações da conta: " + e.getMessage(), e);
 		}
 	}
 

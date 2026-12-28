@@ -56,6 +56,13 @@ public class ControladorPerfil {
 	 * Cadastra o perfil local no SQLite e estabelece a sessão ativa (RF1.1, RF1.2, RF1.3.4).
 	 */
 	public boolean cadastrarPerfil(String nome, String senha) {
+		return cadastrarPerfil(nome, senha, null, null);
+	}
+
+	/**
+	 * Cadastra o perfil local no SQLite com pergunta e resposta de segurança (RF1.1, RF1.2, RF1.3.4, RF1.8, RNF1.1).
+	 */
+	public boolean cadastrarPerfil(String nome, String senha, String perguntaSeguranca, String respostaSeguranca) {
 		boolean validacao = validarEntradas(nome, senha);
 
 		if (!validacao) {
@@ -72,7 +79,7 @@ public class ControladorPerfil {
 			return false;
 		}
 
-		boolean verificar = repositorio.criarPerfil(nome, senha);
+		boolean verificar = repositorio.criarPerfil(nome, senha, perguntaSeguranca, respostaSeguranca);
 
 		if (verificar) {
 			sessao.autenticar(nome, senha);
@@ -185,37 +192,56 @@ public class ControladorPerfil {
 	}
 
 	/**
-	 * Valida a existência do usuário para o fluxo de recuperação de senha (RF1.8).
+	 * Fluxo seguro de recuperação de senha (RF1.8, RNF1.1).
+	 * Não informa previamente se o nome existe, exige verificação da resposta de segurança
+	 * e não autentica a sessão automaticamente após a redefinição.
 	 */
 	public boolean esqueceuSenha(String nome) {
 		if (nome == null || nome.isBlank()) {
 			return false;
 		}
 
-		boolean verificar = repositorio.verificarNome(nome);
-
-		if (verificar) {
-			if (inputEdicaoSenha == null) {
-				inputEdicaoSenha = new InputEdicaoSenha();
-			}
-			String senha = inputEdicaoSenha.editarSenha();
-
-			boolean validacao = validarSenha(senha);
-
-			if (!validacao) {
-				if (telaAutenticacaoPerfil != null) {
-					telaAutenticacaoPerfil.falhaDeEdicao();
-				}
-				return false;
-			}
-
-			repositorio.salvarSenha(senha);
-			sessao.autenticar(nome, senha);
-
-			return true;
+		if (inputEdicaoSenha == null) {
+			inputEdicaoSenha = new InputEdicaoSenha();
 		}
 
-		return false;
+		// Exibe a pergunta apenas sem vazar se o nome digitado coincide com o cadastrado
+		String pergunta = repositorio.obterPerguntaSeguranca();
+		InputEdicaoSenha.DadosRecuperacao dados = inputEdicaoSenha.solicitarDadosRecuperacao(pergunta);
+		if (dados == null) {
+			return false;
+		}
+
+		return esqueceuSenha(nome, dados.respostaSeguranca(), dados.novaSenha(), dados.confirmacaoSenha());
+	}
+
+	/**
+	 * Executa a redefinição segura de senha validando titularidade (nome + resposta de segurança)
+	 * e critérios sintáticos da nova senha, sem autenticar a sessão automaticamente (RF1.8, RNF1.1).
+	 */
+	public boolean esqueceuSenha(String nome, String respostaSeguranca, String novaSenha, String confirmacaoNovaSenha) {
+		if (nome == null || nome.isBlank()) {
+			return false;
+		}
+
+		if (!validarSenha(novaSenha) || confirmacaoNovaSenha == null || !novaSenha.equals(confirmacaoNovaSenha)) {
+			if (telaAutenticacaoPerfil != null) {
+				telaAutenticacaoPerfil.falhaDeEdicao();
+			}
+			return false;
+		}
+
+		boolean titularidadeValida = repositorio.verificarIdentidadeRecuperacao(nome.trim(), respostaSeguranca);
+		if (!titularidadeValida) {
+			if (telaAutenticacaoPerfil != null) {
+				telaAutenticacaoPerfil.falhaDeRecuperacao();
+			}
+			return false;
+		}
+
+		repositorio.salvarSenha(novaSenha);
+		sessao.desconectar();
+		return true;
 	}
 
 	/**

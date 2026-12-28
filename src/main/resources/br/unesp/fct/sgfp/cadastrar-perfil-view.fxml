@@ -43,6 +43,16 @@
                 <Label text="Confirmação da Senha" styleClass="text-label" />
                 <PasswordField fx:id="campoConfirmacaoSenha" promptText="Repita a senha digitada" />
             </VBox>
+
+            <VBox spacing="6.0">
+                <Label text="Pergunta de Segurança (para recuperação de senha)" styleClass="text-label" />
+                <TextField fx:id="campoPerguntaSeguranca" promptText="Ex: Nome do primeiro animal de estimação" />
+            </VBox>
+
+            <VBox spacing="6.0">
+                <Label text="Resposta de Segurança" styleClass="text-label" />
+                <TextField fx:id="campoRespostaSeguranca" promptText="Digite uma resposta que apenas você conheça" />
+            </VBox>
         </VBox>
 
         <!-- Feedback de Validação (RNF5.3) -->

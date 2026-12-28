@@ -49,6 +49,7 @@ public class TelaConsultaContaBancaria {
 	private ControladorContaBancaria controlador;
 	private String nomeDaContaBancaria;
 	private ContaBancaria contaExibida;
+	private String mensagemErro;
 
 	private final NumberFormat formatoMoeda = NumberFormat.getCurrencyInstance(new Locale("pt", "BR"));
 	private final SimpleDateFormat formatoData = new SimpleDateFormat("dd/MM/yyyy");
@@ -75,6 +76,14 @@ public class TelaConsultaContaBancaria {
 
 	public ContaBancaria getContaExibida() {
 		return contaExibida;
+	}
+
+	public String getMensagemErro() {
+		return mensagemErro;
+	}
+
+	public void exibirMensagemErro(String mensagem) {
+		this.mensagemErro = mensagem;
 	}
 
 	/**

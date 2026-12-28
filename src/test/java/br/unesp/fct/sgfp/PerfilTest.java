@@ -127,11 +127,15 @@ public class PerfilTest {
     }
 
     @Test
-    @DisplayName("RF1.8: Esqueci Senha identifica a existência do nome")
+    @DisplayName("RF1.8 / RNF1.1: Esqueci Senha exige verificação de titularidade e não faz auto-login")
     void testEsqueciSenha() {
-        controlador.cadastrarPerfil("Caroline", "senha123");
+        controlador.cadastrarPerfil("Caroline", "senha123", "Cidade natal?", "Presidente Prudente");
+        sessao.desconectar();
 
-        assertTrue(controlador.esqueceuSenha("Caroline"), "Usuário existente deve ser reconhecido");
-        assertFalse(controlador.esqueceuSenha("UsuarioInexistente"), "Usuário inexistente deve retornar falso");
+        assertTrue(controlador.esqueceuSenha("Caroline", "presidente prudente", "novaSenha456", "novaSenha456"),
+                "Usuário existente com resposta de segurança válida deve redefinir a senha");
+        assertFalse(sessao.isAutenticado(), "Redefinição não deve autenticar automaticamente");
+        assertFalse(controlador.esqueceuSenha("UsuarioInexistente", "presidente prudente", "novaSenha456", "novaSenha456"),
+                "Usuário inexistente deve retornar falso");
     }
 }

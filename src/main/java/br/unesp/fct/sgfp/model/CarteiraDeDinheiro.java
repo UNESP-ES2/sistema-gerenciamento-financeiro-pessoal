@@ -19,7 +19,7 @@ public class CarteiraDeDinheiro extends ContaBancaria {
 		setSaldo(valorNormalizado);
 		setSaldoInicial(valorNormalizado);
 		setDataDeReferencia(dataDeReferencia);
-		setStatus("ativo");
+		setStatus("ativa");
 	}
 
 	/**

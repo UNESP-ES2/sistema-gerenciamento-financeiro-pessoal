@@ -145,6 +145,10 @@ public class TelaEditarRegistro {
 
 	@FXML
 	public void acaoSalvar() {
+		if (!Sessao.getInstancia().isAutenticado()) {
+			exibirMensagemErro("É necessário estar autenticado para editar lançamentos.");
+			return;
+		}
 		limparDestaquesErro();
 		boolean faltando = false;
 
@@ -197,6 +201,13 @@ public class TelaEditarRegistro {
 		String descricao = campoDescricao != null && campoDescricao.getText() != null && !campoDescricao.getText().trim().isEmpty()
 				? campoDescricao.getText().trim()
 				: null;
+
+		String erroDominio = controlador.obterErroValidacaoRegistro(
+				valor, natureza, situacao, data, YearMonth.from(data), descricao, conta);
+		if (erroDominio != null) {
+			exibirMensagemErro(erroDominio);
+			return;
+		}
 
 		if (!solicitarConfirmacao("Confirmar Edição",
 				"Deseja salvar as alterações deste lançamento de " + ResumoMensalDashboard.formatarMoeda(valor) + "?")) {

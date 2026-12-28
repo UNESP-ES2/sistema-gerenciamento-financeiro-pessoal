@@ -139,15 +139,63 @@ public class ControladorRecorrenciaMensal {
 			return false;
 		}
 
-		recorrencia.atualizarRecorrencia(valor, descricao, diaRepeticao, repositorioRecorrencias);
 		YearMonth competenciaAlvo = mesCorrente != null ? mesCorrente : YearMonth.now();
-		LancamentoFinanceiro.atualizarPrevisaoPendente(
-				recorrencia, valor, descricao, diaRepeticao, competenciaAlvo, repositorioLancamentos, obterContasConhecidas());
+		LocalDate novaDataPrevisao = RecorrenciaMensal.calcularDataNoMes(competenciaAlvo, diaRepeticao);
+
+		String erroLimitesData = validarLimitesDataEdicaoRecorrencia(recorrencia, competenciaAlvo, novaDataPrevisao);
+		if (erroLimitesData != null) {
+			notificarErro(erroLimitesData);
+			return false;
+		}
+
+		BigDecimal valorAnterior = recorrencia.getValor();
+		String descricaoAnterior = recorrencia.getDescricao();
+		int diaAnterior = recorrencia.getDiaDeRepeticao();
+
+		BigDecimal valorNormalizado = ContaBancaria.normalizarValorMonetario(valor);
+		String descNormalizada = descricao != null ? descricao.trim() : null;
+
+		recorrencia.setValor(valorNormalizado);
+		recorrencia.setDescricao(descNormalizada);
+		recorrencia.setDiaDeRepeticao(diaRepeticao);
+
+		try {
+			repositorioRecorrencias.editarRecorrenciaEPrevisaoAtomica(
+					recorrencia, competenciaAlvo, valorNormalizado, descNormalizada, novaDataPrevisao);
+		} catch (RuntimeException e) {
+			recorrencia.setValor(valorAnterior);
+			recorrencia.setDescricao(descricaoAnterior);
+			recorrencia.setDiaDeRepeticao(diaAnterior);
+			throw e;
+		}
 
 		if (telaRecorrenciasMensais != null) {
 			telaRecorrenciasMensais.exibirMensagemConfirmacao();
 		}
 		return true;
+	}
+
+	private String validarLimitesDataEdicaoRecorrencia(RecorrenciaMensal recorrencia, YearMonth competenciaAlvo,
+			LocalDate novaDataPrevisao) {
+		if (novaDataPrevisao == null) {
+			return null;
+		}
+		Registro ocorrencia = repositorioLancamentos.buscarOcorrenciaRecorrenciaNoMes(
+				recorrencia.getIdentificador(), competenciaAlvo, obterContasConhecidas());
+		boolean possuiPrevisaoPendente = ocorrencia != null && "previsto".equalsIgnoreCase(ocorrencia.getSituacao());
+
+		if (possuiPrevisaoPendente) {
+			if (recorrencia.getDataInicial() != null && novaDataPrevisao.isBefore(recorrencia.getDataInicial())) {
+				return "O dia de repetição informado resultaria em uma data anterior à data inicial da recorrência.";
+			}
+			if (recorrencia.getConta() != null && recorrencia.getConta().getDataDeReferencia() != null) {
+				LocalDate dataRefConta = converterData(recorrencia.getConta().getDataDeReferencia());
+				if (dataRefConta != null && novaDataPrevisao.isBefore(dataRefConta)) {
+					return "O dia de repetição informado resultaria em uma data anterior à data de referência da conta.";
+				}
+			}
+		}
+		return null;
 	}
 
 	/**
@@ -167,12 +215,17 @@ public class ControladorRecorrenciaMensal {
 			return false;
 		}
 
-		recorrencia.setStatus("encerrada");
-		repositorioRecorrencias.atualizarStatus(recorrencia.getIdentificador(), "encerrada");
-
+		String statusAnterior = recorrencia.getStatus();
 		YearMonth competenciaAlvo = mesCorrente != null ? mesCorrente : YearMonth.now();
-		LancamentoFinanceiro.cancelarPrevisaoPendente(
-				recorrencia, competenciaAlvo, repositorioLancamentos, obterContasConhecidas());
+		recorrencia.setStatus("encerrada");
+
+		try {
+			repositorioRecorrencias.encerrarRecorrenciaECancelarPrevisaoAtomica(
+					recorrencia.getIdentificador(), competenciaAlvo);
+		} catch (RuntimeException e) {
+			recorrencia.setStatus(statusAnterior);
+			throw e;
+		}
 
 		if (telaRecorrenciasMensais != null) {
 			telaRecorrenciasMensais.exibirMensagemConfirmacao();

@@ -107,6 +107,10 @@ public class TelaRegistrarTransferenciaInterna {
 
 	@FXML
 	public void acaoSalvar() {
+		if (!Sessao.getInstancia().isAutenticado()) {
+			exibirMensagemErro("É necessário estar autenticado para registrar transferências.");
+			return;
+		}
 		limparDestaquesErro();
 		boolean faltando = false;
 
@@ -141,6 +145,12 @@ public class TelaRegistrarTransferenciaInterna {
 		if (valor == null) {
 			marcarErroCampo(campoValor);
 			exibirMensagemErro("Informe um valor monetário válido em reais (ex.: 300,00).");
+			return;
+		}
+
+		String erroDominio = controlador.obterErroValidacaoTransferencia(valor, data, origem, destino);
+		if (erroDominio != null) {
+			exibirMensagemErro(erroDominio);
 			return;
 		}
 

@@ -74,8 +74,8 @@ public class TelaRegistrarLancamentoFinanceiro {
 			stageAtual.centerOnScreen();
 		} catch (IOException e) {
 			transicaoConcluida = false;
-			System.err.println("Erro ao abrir modal [" + caminhoFxml + "]: " + e.getMessage());
-			e.printStackTrace();
+			System.getLogger(TelaRegistrarLancamentoFinanceiro.class.getName())
+					.log(System.Logger.Level.ERROR, "Erro ao abrir modal [" + caminhoFxml + "]", e);
 		}
 	}
 

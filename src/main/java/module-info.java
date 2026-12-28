@@ -3,6 +3,7 @@ module br.unesp.fct.sgfp {
     requires javafx.fxml;
     requires com.fasterxml.jackson.databind;
     requires java.sql;
+    requires com.github.librepdf.openpdf;
 
     opens br.unesp.fct.sgfp to javafx.fxml;
     exports br.unesp.fct.sgfp;
