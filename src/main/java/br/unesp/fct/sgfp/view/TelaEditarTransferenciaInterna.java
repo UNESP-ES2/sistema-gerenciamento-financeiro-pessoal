@@ -60,6 +60,7 @@ public class TelaEditarTransferenciaInterna {
 
 	@FXML
 	public void initialize() {
+		obterControlador();
 		List<ContaBancaria> ativas = new ArrayList<>();
 		PerfilDeUsuario perfil = Sessao.getInstancia().getPerfilAtivo();
 		if (perfil != null && perfil.obterContas() != null) {
@@ -165,7 +166,7 @@ public class TelaEditarTransferenciaInterna {
 			return;
 		}
 
-		String erroDominio = controlador.obterErroValidacaoTransferencia(valor, data, origem, destino);
+		String erroDominio = obterControlador().obterErroValidacaoTransferencia(valor, data, origem, destino);
 		if (erroDominio != null) {
 			exibirMensagemErro(erroDominio);
 			return;
@@ -184,6 +185,14 @@ public class TelaEditarTransferenciaInterna {
 	@FXML
 	public void acaoCancelar() {
 		fecharJanela();
+	}
+
+	private ControladorLancamentoFinanceiro obterControlador() {
+		if (controlador == null) {
+			controlador = new ControladorLancamentoFinanceiro();
+			controlador.setTelaEditarTransferencia(this);
+		}
+		return controlador;
 	}
 
 	private boolean solicitarConfirmacao(String titulo, String mensagem) {

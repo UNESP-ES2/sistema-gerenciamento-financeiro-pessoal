@@ -61,6 +61,7 @@ public class TelaRegistrarTransferenciaInterna {
 
 	@FXML
 	public void initialize() {
+		obterControlador();
 		if (pickerData != null) {
 			pickerData.setValue(LocalDate.now());
 		}
@@ -148,7 +149,7 @@ public class TelaRegistrarTransferenciaInterna {
 			return;
 		}
 
-		String erroDominio = controlador.obterErroValidacaoTransferencia(valor, data, origem, destino);
+		String erroDominio = obterControlador().obterErroValidacaoTransferencia(valor, data, origem, destino);
 		if (erroDominio != null) {
 			exibirMensagemErro(erroDominio);
 			return;
@@ -169,6 +170,14 @@ public class TelaRegistrarTransferenciaInterna {
 	@FXML
 	public void acaoCancelar() {
 		fecharJanela();
+	}
+
+	private ControladorLancamentoFinanceiro obterControlador() {
+		if (controlador == null) {
+			controlador = new ControladorLancamentoFinanceiro();
+			controlador.setTelaTransferencia(this);
+		}
+		return controlador;
 	}
 
 	private boolean solicitarConfirmacao(String titulo, String mensagem) {

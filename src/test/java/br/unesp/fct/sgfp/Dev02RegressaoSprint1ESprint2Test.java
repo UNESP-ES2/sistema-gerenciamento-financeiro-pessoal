@@ -353,4 +353,40 @@ public class Dev02RegressaoSprint1ESprint2Test {
         modal.acaoSalvar();
         assertEquals("É necessário estar autenticado para registrar lançamentos.", modal.getMensagemErro());
     }
+
+    @Test
+    @DisplayName("SQA-08 / Reteste S1: Modais instanciados pelo construtor padrão (FXMLLoader) devem inicializar controlador sem NPE")
+    void testModaisConstrutorPadraoInicializamControladorSemNpe() {
+        br.unesp.fct.sgfp.view.TelaRegistrarLancamentoFinanceiroComum modalReg =
+                new br.unesp.fct.sgfp.view.TelaRegistrarLancamentoFinanceiroComum();
+        assertDoesNotThrow(() -> {
+            modalReg.initialize();
+            modalReg.acaoSalvar();
+        });
+        assertNotNull(modalReg.getMensagemErro());
+
+        br.unesp.fct.sgfp.view.TelaRegistrarTransferenciaInterna modalTransf =
+                new br.unesp.fct.sgfp.view.TelaRegistrarTransferenciaInterna();
+        assertDoesNotThrow(() -> {
+            modalTransf.initialize();
+            modalTransf.acaoSalvar();
+        });
+        assertNotNull(modalTransf.getMensagemErro());
+
+        br.unesp.fct.sgfp.view.TelaEditarRegistro modalEditReg =
+                new br.unesp.fct.sgfp.view.TelaEditarRegistro();
+        assertDoesNotThrow(() -> {
+            modalEditReg.initialize();
+            modalEditReg.acaoSalvar();
+        });
+        assertNotNull(modalEditReg.getMensagemErro());
+
+        br.unesp.fct.sgfp.view.TelaEditarTransferenciaInterna modalEditTransf =
+                new br.unesp.fct.sgfp.view.TelaEditarTransferenciaInterna();
+        assertDoesNotThrow(() -> {
+            modalEditTransf.initialize();
+            modalEditTransf.acaoSalvar();
+        });
+        assertNotNull(modalEditTransf.getMensagemErro());
+    }
 }
