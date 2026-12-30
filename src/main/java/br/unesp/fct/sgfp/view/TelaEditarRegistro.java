@@ -73,6 +73,7 @@ public class TelaEditarRegistro {
 
 	@FXML
 	public void initialize() {
+		obterControlador();
 		if (comboNatureza != null) {
 			comboNatureza.setItems(FXCollections.observableArrayList("Despesa", "Receita"));
 		}
@@ -202,7 +203,7 @@ public class TelaEditarRegistro {
 				? campoDescricao.getText().trim()
 				: null;
 
-		String erroDominio = controlador.obterErroValidacaoRegistro(
+		String erroDominio = obterControlador().obterErroValidacaoRegistro(
 				valor, natureza, situacao, data, YearMonth.from(data), descricao, conta);
 		if (erroDominio != null) {
 			exibirMensagemErro(erroDominio);
@@ -223,6 +224,14 @@ public class TelaEditarRegistro {
 	@FXML
 	public void acaoCancelar() {
 		fecharJanela();
+	}
+
+	private ControladorLancamentoFinanceiro obterControlador() {
+		if (controlador == null) {
+			controlador = new ControladorLancamentoFinanceiro();
+			controlador.setTelaEditarRegistro(this);
+		}
+		return controlador;
 	}
 
 	private boolean solicitarConfirmacao(String titulo, String mensagem) {

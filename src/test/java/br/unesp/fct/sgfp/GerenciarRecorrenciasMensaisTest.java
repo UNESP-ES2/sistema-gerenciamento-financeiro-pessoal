@@ -227,7 +227,7 @@ public class GerenciarRecorrenciasMensaisTest {
 				"despesa", new BigDecimal("200.00"), contaAtiva, hoje, diaInicial, "Condominio");
 		assertNotNull(rec);
 
-		int novoDiaPendente = Math.min(28, hoje.lengthOfMonth());
+		int novoDiaPendente = Math.min(Math.max(diaInicial, 28), hoje.lengthOfMonth());
 		boolean editado = tela.botaoEditarRecorrencia(rec, new BigDecimal("250.00"), "Condominio Reajustado", novoDiaPendente);
 		assertTrue(editado);
 		assertTrue(tela.isConfirmado());

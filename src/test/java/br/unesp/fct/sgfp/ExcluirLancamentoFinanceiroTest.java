@@ -78,9 +78,10 @@ public class ExcluirLancamentoFinanceiroTest {
 		assertEquals(0, new BigDecimal("1000.00").compareTo(contaA.getSaldo()));
 		assertNull(repositorio.buscarPorId(realizado.getIdentificador(), null));
 
-		// Previsto excluído não altera saldo
+		// Previsto no mês corrente excluído não altera saldo
+		LocalDate dataPrevistaMesCorrente = hoje.withDayOfMonth(Math.min(hoje.getDayOfMonth() + 1, hoje.lengthOfMonth()));
 		Registro previsto = controlador.registrarLancamentoFinanceiro(
-				new BigDecimal("100.00"), "receita", "previsto", hoje.plusDays(3), YearMonth.from(hoje.plusDays(3)), null, "Prev", contaA);
+				new BigDecimal("100.00"), "receita", "previsto", dataPrevistaMesCorrente, YearMonth.from(dataPrevistaMesCorrente), null, "Prev", contaA);
 		assertTrue(controlador.excluirLancamentoFinanceiro(previsto.getIdentificador()));
 		assertEquals(0, new BigDecimal("1000.00").compareTo(contaA.getSaldo()));
 	}
